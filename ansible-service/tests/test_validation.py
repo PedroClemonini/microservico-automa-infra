@@ -62,7 +62,7 @@ class ValidateTasks(unittest.TestCase):
 class PlaybookIsUnsafe(unittest.TestCase):
     def test_all_user_text_is_unsafe(self):
         spec = parse_job({
-            "applicationId": 1, "host": "10.10.100.5", "hostname": "h1",
+            "applicationId": 1, "host": "10.10.200.5", "hostname": "h1",
             "user": {"name": "dev", "password": "p", "authorizedKeys": []},
             "resources": [{"id": 7, "name": "{{ lookup('env','X') }}", "kind": "ANSIBLE", "tasks": GOOD},
                           {"id": 8, "name": "s", "kind": "SCRIPT", "commands": ["echo {{ x }}"]}],
@@ -75,7 +75,7 @@ class PlaybookIsUnsafe(unittest.TestCase):
         self.assertNotIn("echo {{ x }}", text)  # comandos de script vão em arquivo
 
     def test_parse_job_rejections(self):
-        base = {"applicationId": 1, "host": "10.10.100.5", "hostname": "h1", "user": {"name": "dev"}}
+        base = {"applicationId": 1, "host": "10.10.200.5", "hostname": "h1", "user": {"name": "dev"}}
         for change, msg in [({"host": "127.0.0.1"}, "host"), ({"host": "x"}, "IPv4"), ({"hostname": "a_b"}, "hostname"),
                             ({"user": {"name": "root"}}, "usuário"), ({"user": {"name": "automa"}}, "usuário"),
                             ({"user": {"name": "dev", "authorizedKeys": ["lixo"]}}, "chaves"),
