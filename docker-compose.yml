@@ -99,7 +99,7 @@ services:
       - ansible-service
 
   # Roda os playbooks nas VMs. Só fala com o app-service (rede "ansible"): não enxerga os bancos nem o
-  # auth-service, não tem os segredos deles e não é exposto pelo gateway. Precisa de rota até as VMs (VLAN 100).
+  # auth-service, não tem os segredos deles e não é exposto pelo gateway. Precisa de rota até as VMs (VLAN 200, 10.10.200.0/24).
   ansible-service:
     build:
       context: ./ansible-service
@@ -107,7 +107,7 @@ services:
     container_name: ansible_service
     environment:
       ANSIBLE_SERVICE_TOKEN: ${ANSIBLE_SERVICE_TOKEN:?Defina ANSIBLE_SERVICE_TOKEN no arquivo .env}
-      ALLOWED_TARGET_NETWORKS: ${ALLOWED_TARGET_NETWORKS:-10.10.100.0/24}
+      ALLOWED_TARGET_NETWORKS: ${ALLOWED_TARGET_NETWORKS:-10.10.200.0/24}
     volumes:
       # Chaves SSH de cada VM (FAÇA BACKUP)
       - ansible_keys:/var/lib/ansible-service
