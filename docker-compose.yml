@@ -3,6 +3,7 @@ services:
   # 1. Bancos de Dados
   # ----------------------------------------------------
   auth-db:
+    restart: unless-stopped
     image: postgres:14-alpine
     container_name: auth_db
     environment:
@@ -15,6 +16,7 @@ services:
       - auth_data:/var/lib/postgresql/data
 
   app-db:
+    restart: unless-stopped
     image: postgres:14-alpine
     container_name: app_db
     environment:
@@ -30,6 +32,7 @@ services:
   # 2. Aplicações (Microserviços)
   # ----------------------------------------------------
   auth-service:
+    restart: unless-stopped
     build:
       context: ./auth-service # Assume que o Dockerfile está neste diretório
       dockerfile: Dockerfile
@@ -51,6 +54,7 @@ services:
       - auth-db # Garante que o banco de dados suba primeiro
 
   app-service:
+    restart: unless-stopped
     build:
       context: ./app-service # Assume que o Dockerfile está neste diretório
       dockerfile: Dockerfile
@@ -104,6 +108,7 @@ services:
   # Roda os playbooks nas VMs. Só fala com o app-service (rede "ansible"): não enxerga os bancos nem o
   # auth-service, não tem os segredos deles e não é exposto pelo gateway. Precisa de rota até as VMs (VLAN 200, 10.10.200.0/24).
   ansible-service:
+    restart: unless-stopped
     build:
       context: ./ansible-service
       dockerfile: Dockerfile
@@ -121,6 +126,7 @@ services:
   # minutos, só para o usuário da aplicação. Rede "terminal": fala com o app-service e o nginx, não enxerga os bancos.
   # Precisa de rota até as VMs, como o ansible-service.
   terminal-service:
+    restart: unless-stopped
     build:
       context: ./terminal-service
       dockerfile: Dockerfile
@@ -139,6 +145,7 @@ services:
   # ----------------------------------------------------
   # Gateway: serve o front (build do web/) e encaminha /api e /ws para os serviços
   nginx-gateway:
+    restart: unless-stopped
     build:
       context: ./web
     container_name: nginx_gateway
