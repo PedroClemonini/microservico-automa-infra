@@ -46,6 +46,7 @@ public class AuthController {
 
         Map<String, Object> extraClaims = new HashMap<>();
         extraClaims.put("id", registeredUser.getId());
+        extraClaims.put("name", registeredUser.getName());
 
         // 2. Gera o token PASSANDO O MAPA
         final String jwt = jwtService.generateToken(extraClaims, userDetails);

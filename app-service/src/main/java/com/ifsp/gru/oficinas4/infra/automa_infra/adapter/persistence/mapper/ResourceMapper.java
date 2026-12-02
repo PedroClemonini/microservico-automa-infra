@@ -27,6 +27,9 @@ public class ResourceMapper {
         entity.setActive(domain.getActive());
         entity.setCreatedAt(domain.getCreatedAt());
         entity.setUpdatedAt(domain.getUpdatedAt());
+        entity.setCreatedById(domain.getCreatedById());
+        entity.setCreatedByName(domain.getCreatedByName());
+        entity.setCreatedByEmail(domain.getCreatedByEmail());
 
 
         if (domain.getResourceType() != null) {
@@ -53,6 +56,9 @@ public class ResourceMapper {
         domain.setActive(entity.getActive());
         domain.setCreatedAt(entity.getCreatedAt());
         domain.setUpdatedAt(entity.getUpdatedAt());
+        domain.setCreatedById(entity.getCreatedById());
+        domain.setCreatedByName(entity.getCreatedByName());
+        domain.setCreatedByEmail(entity.getCreatedByEmail());
 
         // Relacionamento com ResourceType
         if (entity.getResourceType() != null) {

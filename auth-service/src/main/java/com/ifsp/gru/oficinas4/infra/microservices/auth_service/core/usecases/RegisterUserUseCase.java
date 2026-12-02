@@ -27,10 +27,8 @@ public class RegisterUserUseCase {
         String encryptedPassword = passwordEncoder.encode(newUser.getPassword());
         newUser.setPassword(encryptedPassword);
 
-        // 3. Regra de Negócio: Definir o papel (Role) padrão, se não definido
-        if (newUser.getRole() == null || newUser.getRole().isBlank()) {
-            newUser.setRole("USER"); // Define um papel padrão
-        }
+        // 3. Regra de Segurança: o papel nunca vem do cliente; todo cadastro público é USER
+        newUser.setRole("USER");
 
         // 4. Persistência
         return userRepository.save(newUser);

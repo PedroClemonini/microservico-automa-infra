@@ -11,6 +11,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 @Component
@@ -106,6 +108,11 @@ public class ApplicationPersistenceAdapter implements ApplicationRepositoryPort 
     @Override
     public Page<Application> findByLastDeployedAtIsNull(Pageable pageable) {
         return repository.findByLastDeployedAtIsNull(pageable).map(mapper::toDomain);
+    }
+
+    @Override
+    public List<Application> findAllByStatusIn(Collection<String> statuses) {
+        return repository.findByStatusIn(statuses).stream().map(mapper::toDomain).toList();
     }
 
     // --- LÓGICA COMPLEXA / AVANÇADA ---

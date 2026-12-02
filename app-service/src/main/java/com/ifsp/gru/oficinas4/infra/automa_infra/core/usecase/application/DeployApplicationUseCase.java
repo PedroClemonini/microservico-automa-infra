@@ -1,73 +1,52 @@
 package com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.application;
 
-import com.ifsp.gru.oficinas4.infra.automa_infra.adapter.infrastructure.configuration.ProvisioningAsyncService;
-import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.application.ApplicationRepositoryPort;
-import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.application.ProvisioningPort;
-import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.applicationResources.ApplicationResourceRepositoryPort;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.Application;
-import com.ifsp.gru.oficinas4.infra.automa_infra.exception.ResourceNotFoundException;
-import com.ifsp.gru.oficinas4.infra.automa_infra.exception.UnauthorizedException;
+import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.ApplicationStatus;
+import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.Deployment;
+import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.application.ApplicationRepositoryPort;
+import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.application.ProvisioningJobPort;
+import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.deployment.DeploymentRepositoryPort;
+import com.ifsp.gru.oficinas4.infra.automa_infra.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Map;
 
+/**
+ * Inicia o deploy. Propositalmente SEM @Transactional: cada save é confirmado na hora,
+ * para que a tarefa assíncrona já encontre o status DEPLOYING e o registro de Deployment.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class DeployApplicationUseCase {
 
     private final ApplicationRepositoryPort applicationRepository;
-    private final ProvisioningAsyncService provisioningAsyncService;
-    private final SimpMessagingTemplate messagingTemplate;
+    private final DeploymentRepositoryPort deploymentRepository;
+    private final ProvisioningJobPort provisioningJobPort;
 
+    public Application execute(Long applicationId, Long userId) {
+        Application app = ApplicationAccess.findOwned(applicationRepository, applicationId, userId, "fazer o deploy de");
 
-    @Transactional
-    public Application execute(Long applicationId, Long userId) { // Renomeado para 'userId' para padronizar
-        log.info("Iniciando Use Case de Deploy para App ID: {} solicitado por User ID: {}", applicationId, userId);
-
-        Application app = applicationRepository.findById(applicationId)
-                .orElseThrow(() -> new ResourceNotFoundException("Application não encontrada: " + applicationId));
-
-
-        if (!app.getCreatedById().equals(userId)) {
-            log.warn("Tentativa de deploy bloqueada. Usuário {} tentou deployar app {} (Dono: {})",
-                    userId, applicationId, app.getCreatedById());
-            throw new UnauthorizedException("Você não tem permissão para realizar o deploy desta aplicação.");
+        if (ApplicationStatus.isBusy(app.getStatus())) {
+            throw new BusinessException("Já existe uma operação em andamento para esta aplicação.");
         }
 
-        app.setStatus("DEPLOYING");
+        log.info("Deploy solicitado para App ID {} pelo usuário {}", applicationId, userId);
+
+        app.setStatus(ApplicationStatus.DEPLOYING);
+        app.setUpdatedAt(LocalDateTime.now());
         Application saved = applicationRepository.save(app);
-        notifyStatus(app.getId(), "DEPLOYING", "Iniciando deploy...");
-        try {
-            provisioningAsyncService.startProvisioning(applicationId, userId);
 
-        }catch (Exception e) {
-            log.error("Erro ao iniciar provisionamento: {}", e.getMessage());
-            app.setStatus("FAILED");
-            applicationRepository.save(app);
-            notifyStatus(app.getId(), "FAILED", "Falha ao iniciar deploy: " + e.getMessage());
-            throw e;
-        }
+        Deployment deployment = deploymentRepository.save(
+                Deployment.start(applicationId, Deployment.OPERATION_DEPLOY, userId));
+
+        OperationStarter.start(
+                () -> provisioningJobPort.startDeploy(applicationId, deployment.getId(), userId),
+                saved, deployment, ApplicationStatus.DEPLOY_FAILED,
+                applicationRepository, deploymentRepository);
 
         return saved;
-
-    }
-
-    private void notifyStatus(Long appId, String status, String message) {
-        messagingTemplate.convertAndSend("/topic/deployments",
-                Map.of(
-                        "applicationId", appId,
-                        "status", status,
-                        "message", message,
-                        "timestamp", Instant.now()
-                )
-        );
     }
 }

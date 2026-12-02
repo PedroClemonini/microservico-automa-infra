@@ -31,4 +31,6 @@ public interface ApplicationResourceRepositoryPort {
     Page<ApplicationResource> findByApplicationCreatedById(Long createdById, Pageable pageable);
 
     boolean existsByResourceId(Long resourceId);
+
+    void deleteByApplicationId(Long applicationId);
 }

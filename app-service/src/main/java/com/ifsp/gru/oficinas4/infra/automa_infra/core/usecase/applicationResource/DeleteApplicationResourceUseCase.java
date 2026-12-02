@@ -2,7 +2,7 @@ package com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.applicationResour
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.ApplicationResource;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.applicationResources.ApplicationResourceRepositoryPort;
 import com.ifsp.gru.oficinas4.infra.automa_infra.exception.ResourceNotFoundException;
-import com.ifsp.gru.oficinas4.infra.automa_infra.exception.UnauthorizedException;
+import com.ifsp.gru.oficinas4.infra.automa_infra.exception.ForbiddenException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Service;
@@ -24,7 +24,7 @@ public class DeleteApplicationResourceUseCase {
         Long appOwnerId = appResource.getApplication().getCreatedById();
 
         if (!appOwnerId.equals(requestingUserId)) {
-            throw new UnauthorizedException("Você não tem permissão para remover recursos desta aplicação.");
+            throw new ForbiddenException("Você não tem permissão para remover recursos desta aplicação.");
         }
 
         repository.deleteById(id);

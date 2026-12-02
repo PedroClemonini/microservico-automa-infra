@@ -4,6 +4,8 @@ import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.Application;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 public interface ApplicationRepositoryPort {
@@ -37,6 +39,8 @@ public interface ApplicationRepositoryPort {
 
     Page<Application> findByNameContainingIgnoreCaseAndStatusAndCreatedById(String name, String status, Long createdById, Pageable pageable);
 
+
+    List<Application> findAllByStatusIn(Collection<String> statuses);
 
     Page<Application> findApplicationsNeedingAttention(LocalDateTime createdBefore, Pageable pageable);
 }

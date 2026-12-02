@@ -29,8 +29,8 @@ public class CreateApplicationResourceUseCase {
         Application application = applicationRepository.findById(applicationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Aplicação não encontrada com ID: " + applicationId));
 
-        if (!application.getCreatedById().equals(userId)) {
-            throw new UnauthorizedException("Você não tem permissão para modificar esta aplicação.");
+        if (!userId.equals(application.getCreatedById())) {
+            throw new ForbiddenException("Você não tem permissão para modificar esta aplicação.");
         }
 
 
@@ -42,6 +42,10 @@ public class CreateApplicationResourceUseCase {
 
         Resource resource = resourceRepository.findById(resourceId)
                 .orElseThrow(() -> new ResourceNotFoundException("Recurso não encontrado com ID: " + resourceId));
+
+        if (!userId.equals(resource.getCreatedById())) {
+            throw new ForbiddenException("Você só pode vincular recursos criados por você.");
+        }
 
         if (Boolean.FALSE.equals(resource.getActive())) {
             throw new BusinessException("Não é possível vincular um recurso inativo.");

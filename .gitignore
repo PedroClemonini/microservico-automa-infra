@@ -1,0 +1,10 @@
+# Segredos locais
+.env
+
+# Sistema / IDE
+.DS_Store
+.idea/
+*.iml
+
+# Build
+target/

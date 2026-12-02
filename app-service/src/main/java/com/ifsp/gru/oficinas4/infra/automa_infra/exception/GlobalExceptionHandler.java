@@ -68,6 +68,40 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(error);
     }
 
+    /**
+     * Usuário autenticado, mas sem permissão sobre o recurso (403).
+     */
+    @ExceptionHandler(ForbiddenException.class)
+    public ResponseEntity<ErrorResponse> handleForbidden(
+            ForbiddenException ex,
+            WebRequest request
+    ) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.FORBIDDEN.value(),
+                ex.getMessage(),
+                LocalDateTime.now(),
+                request.getDescription(false).replace("uri=", "")
+        );
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(error);
+    }
+
+    /**
+     * Regra de negócio violada (400), com a mensagem para exibir ao usuário.
+     */
+    @ExceptionHandler(BusinessException.class)
+    public ResponseEntity<ErrorResponse> handleBusiness(
+            BusinessException ex,
+            WebRequest request
+    ) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                ex.getMessage(),
+                LocalDateTime.now(),
+                request.getDescription(false).replace("uri=", "")
+        );
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAccessDenied(
             AccessDeniedException ex,
@@ -132,6 +166,18 @@ public class GlobalExceptionHandler {
             Exception ex,
             WebRequest request
     ) {
+        // Erros do próprio Spring MVC (rota inexistente, método não suportado, parâmetro ausente...)
+        // já sabem seu status HTTP: respeita em vez de virar 500.
+        if (ex instanceof org.springframework.web.ErrorResponse springError) {
+            HttpStatus status = HttpStatus.valueOf(springError.getStatusCode().value());
+            return ResponseEntity.status(status).body(new ErrorResponse(
+                    status.value(),
+                    status.getReasonPhrase(),
+                    LocalDateTime.now(),
+                    request.getDescription(false).replace("uri=", "")
+            ));
+        }
+
         // Em produção, não exponha a mensagem original
         String message = "Erro interno do servidor. Tente novamente mais tarde.";
 

@@ -17,7 +17,6 @@ public class UserWebMapper {
         domain.setName(request.getName());
         domain.setEmail(request.getEmail());
         domain.setPassword(request.getPassword()); // Senha em texto puro, será criptografada no Use Case
-        domain.setRole(request.getRole());
 
         return domain;
     }

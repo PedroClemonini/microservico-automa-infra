@@ -5,7 +5,7 @@ import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.application.Applicati
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.applicationResources.ApplicationResourceRepositoryPort;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.ApplicationResource;
 import com.ifsp.gru.oficinas4.infra.automa_infra.exception.ResourceNotFoundException;
-import com.ifsp.gru.oficinas4.infra.automa_infra.exception.UnauthorizedException;
+import com.ifsp.gru.oficinas4.infra.automa_infra.exception.ForbiddenException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -30,8 +30,8 @@ public class ListApplicationResourcesUseCase {
                     .orElseThrow(() -> new ResourceNotFoundException("Aplicação não encontrada: " + applicationId));
 
 
-            if (!app.getCreatedById().equals(requestingUserId)) {
-                throw new UnauthorizedException("Você não tem permissão para visualizar recursos desta aplicação.");
+            if (!requestingUserId.equals(app.getCreatedById())) {
+                throw new ForbiddenException("Você não tem permissão para visualizar recursos desta aplicação.");
             }
 
 

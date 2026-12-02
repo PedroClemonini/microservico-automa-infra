@@ -26,32 +26,22 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
 
     @Override
     public Message<?> preSend(Message<?> message, MessageChannel channel) {
-        log.info("=== INTERCEPTOR CHAMADO ===");
-
         StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
 
-        if (accessor != null) {
-            log.info("Comando STOMP: {}", accessor.getCommand());
-            log.info("Headers: {}", accessor.toNativeHeaderMap());
-        }
-
         if (accessor != null && StompCommand.CONNECT.equals(accessor.getCommand())) {
-            log.info("🔐 Processando CONNECT...");
 
             String authHeader = accessor.getFirstNativeHeader("Authorization");
-            log.info("Authorization header: {}", authHeader != null ? "presente" : "ausente");
 
             if (authHeader != null && authHeader.startsWith("Bearer ")) {
                 try {
                     String jwt = authHeader.substring(7);
-                    log.info("Token JWT extraído (primeiros 20 chars): {}", jwt.substring(0, Math.min(20, jwt.length())));
 
                     // Valida o token
                     if (!jwtService.isTokenExpired(jwt)) {
                         String userEmail = jwtService.extractUsername(jwt);
                         Long userId = jwtService.extractUserId(jwt);
 
-                        log.info("✅ Token válido! UserID: {}, Email: {}", userId, userEmail);
+                        log.debug("Conexão WebSocket autenticada para o usuário {}", userId);
 
                         Authentication auth = new UsernamePasswordAuthenticationToken(
                                 userId,
@@ -60,23 +50,19 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
                         );
 
                         accessor.setUser(auth);
-                        log.info("✅ Usuário setado no accessor: {}", userId);
 
                     } else {
-                        log.error("❌ Token expirado!");
                         throw new IllegalArgumentException("Token expirado");
                     }
                 } catch (Exception e) {
-                    log.error("❌ Erro na autenticação WebSocket: {}", e.getMessage(), e);
-                    throw new IllegalArgumentException("Token inválido: " + e.getMessage());
+                    log.warn("Conexão WebSocket recusada: {}", e.getMessage());
+                    throw new IllegalArgumentException("Token inválido ou expirado");
                 }
             } else {
-                log.warn("⚠️ Header Authorization não encontrado ou inválido");
                 throw new IllegalArgumentException("Token não fornecido ou inválido");
             }
         }
 
-        log.info("=== INTERCEPTOR FINALIZADO ===");
         return message;
     }
 }
