@@ -5,7 +5,7 @@ import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.ResourceType;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.resources.ResourceRepositoryPort;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.resourceTypes.ResourceTypeRepositoryPort;
 import com.ifsp.gru.oficinas4.infra.automa_infra.exception.ResourceNotFoundException;
-import com.ifsp.gru.oficinas4.infra.automa_infra.exception.UnauthorizedException;
+import com.ifsp.gru.oficinas4.infra.automa_infra.exception.ForbiddenException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Service;
@@ -28,8 +28,8 @@ public class UpdateResourceUseCase {
                 .orElseThrow(() -> new ResourceNotFoundException("Recurso não encontrado com ID: " + id));
 
 
-        if (!existingResource.getCreatedById().equals(requestingUserId)) {
-            throw new UnauthorizedException("Você não tem permissão para editar este recurso.");
+        if (!requestingUserId.equals(existingResource.getCreatedById())) {
+            throw new ForbiddenException("Você não tem permissão para editar este recurso.");
         }
 
         if (incomingData.getResourceType() != null && incomingData.getResourceType().getId() != null) {

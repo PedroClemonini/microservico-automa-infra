@@ -25,7 +25,7 @@ public class CreateResourceTypeUseCase {
     public ResourceType execute(ResourceType incomingRequest, Long userId, String userName, String userEmail) {
 
         if (repository.existsByNameIgnoreCaseAndCreatedById(incomingRequest.getName(), userId)) {
-            throw new DuplicateResourceException("Duplicado...");
+            throw new DuplicateResourceException("Já existe um Tipo de Recurso com este nome.");
         }
 
         ResourceType rt = new ResourceType();

@@ -18,6 +18,4 @@ public class UserRegisterRequest {
     @NotBlank(message = "A senha é obrigatória")
     @Size(min = 6, message = "A senha deve ter no mínimo 6 caracteres")
     private String password;
-
-    private String role; // Opcional, para definir papéis na criação
 }

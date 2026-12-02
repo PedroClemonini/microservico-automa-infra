@@ -5,7 +5,7 @@ import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.applicationResources.
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.resources.ResourceRepositoryPort;
 import com.ifsp.gru.oficinas4.infra.automa_infra.exception.BusinessException;
 import com.ifsp.gru.oficinas4.infra.automa_infra.exception.ResourceNotFoundException;
-import com.ifsp.gru.oficinas4.infra.automa_infra.exception.UnauthorizedException;
+import com.ifsp.gru.oficinas4.infra.automa_infra.exception.ForbiddenException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Service;
@@ -30,8 +30,8 @@ public class DeleteResourceUseCase {
 
 
 
-        if (!resource.getCreatedById().equals(requestingUserId)) {
-            throw new UnauthorizedException("Você não tem permissão para excluir este recurso.");
+        if (!requestingUserId.equals(resource.getCreatedById())) {
+            throw new ForbiddenException("Você não tem permissão para excluir este recurso.");
         }
 
 

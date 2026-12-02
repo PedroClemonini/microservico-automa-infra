@@ -45,6 +45,7 @@ services:
       SPRING_DATASOURCE_USERNAME: user
       SPRING_DATASOURCE_PASSWORD: password
       SERVER_PORT: 8081
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Defina JWT_SECRET_KEY no arquivo .env}
     depends_on:
       - auth-db # Garante que o banco de dados suba primeiro
 
@@ -64,6 +65,18 @@ services:
       SERVER_PORT: 8082
       # URL para o Auth Service
       AUTH_SERVICE_URL: http://auth-service:8081 # Acessa via nome do serviço Docker
+      # Segredos vêm do arquivo .env (não versionado). Ver .env.example
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Defina JWT_SECRET_KEY no arquivo .env}
+      PROXMOX_API_ENDPOINT: ${PROXMOX_API_ENDPOINT:-https://10.8.0.4:8006}
+      PROXMOX_API_TOKEN: ${PROXMOX_API_TOKEN:?Defina PROXMOX_API_TOKEN no arquivo .env}
+      PROXMOX_SSH_USERNAME: ${PROXMOX_SSH_USERNAME:-root}
+      PROXMOX_SSH_PASSWORD: ${PROXMOX_SSH_PASSWORD:?Defina PROXMOX_SSH_PASSWORD no arquivo .env}
+      PROXMOX_NODE_NAME: ${PROXMOX_NODE_NAME:-srv60}
+      PROXMOX_NODE_ADDRESS: ${PROXMOX_NODE_ADDRESS:-10.8.0.7}
+      # Estado do Terraform em volume persistente (sem ele não dá para destruir as VMs depois)
+      TERRAFORM_WORKDIR: /var/lib/automa-infra/terraform
+    volumes:
+      - terraform_state:/var/lib/automa-infra/terraform
     depends_on:
       - app-db
       - auth-service # Garante que o Auth Service esteja rodando para chamadas HTTP
@@ -87,3 +100,4 @@ services:
 volumes:
   auth_data:
   app_data:
+  terraform_state:

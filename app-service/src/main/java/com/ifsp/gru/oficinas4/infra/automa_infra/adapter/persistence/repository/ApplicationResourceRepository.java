@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -25,6 +26,9 @@ public interface ApplicationResourceRepository extends JpaRepository<Application
     boolean existsByApplicationIdAndResourcesId(Long applicationId, Long resourceId);
 
     List<ApplicationResourceJpaEntity> findAllByApplicationId(Long applicationId);
+
+    @Transactional
+    void deleteByApplicationId(Long applicationId);
     List<ApplicationResource> findByApplicationId(Long applicationId);
 
     List<List<String>> findCodeSnippetsByApplicationId(Long applicationId);

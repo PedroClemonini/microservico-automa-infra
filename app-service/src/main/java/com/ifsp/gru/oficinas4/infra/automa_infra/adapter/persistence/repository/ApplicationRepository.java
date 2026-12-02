@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 @Repository
@@ -15,6 +16,8 @@ public interface ApplicationRepository extends JpaRepository<ApplicationJpaEntit
     // Listas simples
     List<ApplicationJpaEntity> findByStatus(String status);
     List<ApplicationJpaEntity> findByCreatedById(Long userId);
+    List<ApplicationJpaEntity> findByStatusIn(Collection<String> statuses);
+
     boolean existsByNameAndCreatedById(String name, Long userId);
     Page<ApplicationJpaEntity> findByNameContainingIgnoreCaseAndStatusAndCreatedById(String name, String status, Long createdById, Pageable pageable);
     Page<ApplicationJpaEntity> findByNameContainingIgnoreCaseAndCreatedById(String name, Long createdById, Pageable pageable);

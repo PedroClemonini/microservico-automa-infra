@@ -3,76 +3,73 @@ package com.ifsp.gru.oficinas4.infra.automa_infra.adapter.external.terraform;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.Application;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.yaml.snakeyaml.DumperOptions;
+import org.yaml.snakeyaml.Yaml;
 
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
+/**
+ * Gera os arquivos do Terraform de uma aplicação.
+ *
+ * Regras de segurança:
+ * - Nenhum dado do usuário é concatenado "cru" no HCL: todo texto passa por {@link #hclString(String)}.
+ * - O cloud-init é gerado por um serializador YAML (SnakeYAML), não por concatenação.
+ * - O cloud-init vai para um arquivo separado lido com file(), que NÃO interpreta ${...} nem heredoc,
+ *   então comandos shell como "${HOME}" chegam intactos à VM.
+ * - Credenciais do Proxmox não são escritas em disco: vão por variáveis de ambiente no momento da execução
+ *   (ver {@link TerraformDeploymentService#terraformEnvironment()}).
+ */
 @Component
 @RequiredArgsConstructor
 public class TerraformContentGenerator {
 
+    public static final String CLOUD_INIT_FILE = "cloud-init.yaml";
+
+    private static final String CONNECTIVITY_CHECK =
+            "echo 'Verificando conectividade...'; timeout 60s sh -c 'until ping -c 1 -W 1 8.8.8.8; do sleep 2; done'";
+
     private final ProxmoxApiConfig proxmoxConfig;
 
-
     public String generateCloudConfigYaml(Application application, List<List<String>> resourcesList) {
-        StringBuilder yamlBuilder = new StringBuilder();
-        yamlBuilder.append("#cloud-config\n");
-        yamlBuilder.append("bootcmd:\n");
-        yamlBuilder.append("    - [ sh, -c, \"echo 'Verificando conectividade...'; timeout 60s sh -c 'until ping -c 1 -W 1 8.8.8.8; do sleep 2; done'\" ]\n");
-        yamlBuilder.append("package_update: true\n");
-        yamlBuilder.append("package_upgrade: true\n");
-        yamlBuilder.append("users:\n");
-        yamlBuilder.append("  - default\n");
-        yamlBuilder.append("  - name: ").append(application.getSshUser()).append("\n");
-        yamlBuilder.append("    shell: /bin/bash\n");
-        yamlBuilder.append("    sudo: ALL=(ALL) NOPASSWD:ALL\n");
-        yamlBuilder.append("    lock_passwd: false\n");
-        yamlBuilder.append("chpasswd:\n");
-        yamlBuilder.append("  expire: false\n");
-        yamlBuilder.append("  list: |\n");
-        yamlBuilder.append("    ").append(application.getSshUser()).append(":")
-                .append(application.getSshPassword()).append("\n");
-        yamlBuilder.append("runcmd:\n");
+        Map<String, Object> user = new LinkedHashMap<>();
+        user.put("name", application.getSshUser());
+        user.put("shell", "/bin/bash");
+        user.put("sudo", "ALL=(ALL) NOPASSWD:ALL");
+        user.put("lock_passwd", false);
 
-        if (resourcesList != null && !resourcesList.isEmpty()) {
-            for (List<String> cmdList : resourcesList) {
-                for (String cmd : cmdList) {
-                    String cleanCmd = cmd.trim();
+        Map<String, Object> chpasswd = new LinkedHashMap<>();
+        chpasswd.put("expire", false);
+        chpasswd.put("list", application.getSshUser() + ":" + application.getSshPassword());
 
-                    if (cleanCmd.endsWith(",")) {
-                        cleanCmd = cleanCmd.substring(0, cleanCmd.length() - 1).trim();
-                    }
+        Map<String, Object> root = new LinkedHashMap<>();
+        root.put("bootcmd", List.of(List.of("sh", "-c", CONNECTIVITY_CHECK)));
+        root.put("package_update", true);
+        root.put("package_upgrade", true);
+        root.put("users", List.of("default", user));
+        root.put("chpasswd", chpasswd);
+        root.put("runcmd", collectCommands(resourcesList));
 
-                    if (!cleanCmd.isEmpty()) {
-                        String escapedCmd = cleanCmd.replace("\"", "\\\"");
-                        if (needsQuotes(cleanCmd)) {
-                            yamlBuilder.append("  - \"").append(escapedCmd).append("\"\n");
-                        } else {
-                            yamlBuilder.append("  - ").append(cleanCmd).append("\n");
-                        }
-                    }
-                }
-            }
-        } else {
-            yamlBuilder.append("  - echo 'Nenhum comando adicional configurado'\n");
-        }
+        DumperOptions options = new DumperOptions();
+        options.setDefaultFlowStyle(DumperOptions.FlowStyle.BLOCK);
+        options.setIndent(2);
+        options.setIndicatorIndent(2);
+        options.setIndentWithIndicator(true);
+        options.setSplitLines(false);
+        options.setWidth(Integer.MAX_VALUE);
 
-        return yamlBuilder.toString();
+        return "#cloud-config\n" + new Yaml(options).dump(root);
     }
 
-    public String generateMainTfContent(Application application, String cloudInitYaml) {
-        String safeFileName = application.getName().replaceAll("\\s+", "-").toLowerCase();
+    public String generateMainTfContent(Application application) {
+        String vmName = vmName(application);
 
-        // Valores obtidos da classe de configuração
-        String endpoint = proxmoxConfig.getEndpoint();
-        String apiToken = proxmoxConfig.getApiToken();
-        boolean insecure = proxmoxConfig.isInsecure();
-        String sshUser = proxmoxConfig.getSshUsername();
-        String sshPass = proxmoxConfig.getSshPassword();
-        String nodeName = proxmoxConfig.getNodeName();
-        String nodeAddress = proxmoxConfig.getNodeAddress();
-
-        return String.format("""
-            # ==== Terraform auto-generated file ====
+        return """
+            # ==== Terraform auto-generated file (não editar) ====
+            # Credenciais do Proxmox são lidas das variáveis de ambiente PROXMOX_VE_*.
             terraform {
               required_providers {
                 proxmox = {
@@ -81,128 +78,169 @@ public class TerraformContentGenerator {
                 }
               }
             }
-            
+
             provider "proxmox" {
-              endpoint  = "%s"
-              insecure  = %s
-              api_token = "%s"
-              
               ssh {
-                  agent    = true
-                  username = "%s"
-                  password = "%s"
-            
-                  node {
-                    name    = "%s"
-                    address = "%s"
-                  }
+                agent = true
+
+                node {
+                  name    = %s
+                  address = %s
                 }
+              }
             }
-            
+
             resource "proxmox_virtual_environment_file" "cloud_init_script" {
               content_type = "snippets"
               datastore_id = "local"
-              node_name    = "%s"
-            
+              node_name    = %s
+
               source_raw {
-                file_name = "install-%s.yaml"
-                data = <<-EOF
-%s
-                EOF
+                file_name = %s
+                data      = file("${path.module}/%s")
               }
             }
-            
+
             resource "proxmox_virtual_environment_vm" "ubuntu_vm2" {
-                node_name = "%s"
-                name = "%s"
-                description = "%s"
-                tags = ["terraform", "ubuntu", "api-created"]
-            
-                clone {
-                    vm_id = 9001
-                    full  = true
+              node_name   = %s
+              name        = %s
+              description = %s
+              tags        = ["terraform", "ubuntu", "api-created"]
+
+              clone {
+                vm_id = 9001
+                full  = true
+              }
+
+              agent {
+                enabled = true
+              }
+
+              cpu {
+                cores = 4
+                type  = "host"
+              }
+
+              memory {
+                dedicated = 4096
+              }
+
+              network_device {
+                bridge = "vxnet"
+              }
+
+              disk {
+                interface    = "scsi0"
+                size         = 20
+                file_format  = "raw"
+                datastore_id = "local-lvm"
+              }
+
+              operating_system {
+                type = "l26"
+              }
+
+              initialization {
+                ip_config {
+                  ipv4 {
+                    address = "dhcp"
+                  }
                 }
 
-                agent { 
-                    enabled = true 
+                dns {
+                  servers = ["8.8.8.8", "8.8.4.4"]
+                  domain  = "home"
                 }
 
-                cpu { 
-                    cores = 4 
-                    type = "host" 
-                }
+                user_data_file_id = proxmox_virtual_environment_file.cloud_init_script.id
+              }
 
-                memory { 
-                    dedicated = 4096
-                }
-
-                network_device {
-                    bridge = "vxnet"
-                }
-
-                disk {
-                    interface    = "scsi0"
-                    size         = 20
-                    file_format  = "raw"
-                    datastore_id = "local-lvm"
-                }
-
-                operating_system { 
-                    type = "l26"
-                }
-
-                initialization {
-                    ip_config {
-                        ipv4 {
-                            address = "dhcp"
-                        }
-                    }
-
-                    dns {
-                        servers = ["8.8.8.8", "8.8.4.4"]
-                        domain  = "home"
-                    }
-
-                    user_data_file_id = proxmox_virtual_environment_file.cloud_init_script.id
-                }
-                
-                depends_on = [proxmox_virtual_environment_file.cloud_init_script]
+              depends_on = [proxmox_virtual_environment_file.cloud_init_script]
             }
-            
+
             output "vm_ip_addresses" {
               description = "IP addresses of the created VM"
               value       = proxmox_virtual_environment_vm.ubuntu_vm2.ipv4_addresses
             }
-            """,
-                endpoint,
-                insecure,
-                apiToken,
-                sshUser,
-                sshPass,
-                nodeName,
-                nodeAddress,
-                nodeName, // node_name para cloud_init_script
-                safeFileName,
-                cloudInitYaml,
-                nodeName, // node_name para proxmox_virtual_environment_vm
-                application.getName(),
-                application.getDescription()
+            """.formatted(
+                hclString(proxmoxConfig.getNodeName()),
+                hclString(proxmoxConfig.getNodeAddress()),
+                hclString(proxmoxConfig.getNodeName()),
+                hclString("install-app-" + application.getId() + ".yaml"),
+                CLOUD_INIT_FILE,
+                hclString(proxmoxConfig.getNodeName()),
+                hclString(vmName),
+                hclString(application.getDescription())
         );
     }
 
+    /**
+     * Converte um texto qualquer em uma string HCL entre aspas, segura contra injeção:
+     * escapa aspas, barras e quebras de linha e neutraliza as sequências de template ${ e %{.
+     */
+    static String hclString(String value) {
+        if (value == null) {
+            return "\"\"";
+        }
+        StringBuilder sb = new StringBuilder(value.length() + 2).append('"');
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            switch (c) {
+                case '\\' -> sb.append("\\\\");
+                case '"' -> sb.append("\\\"");
+                case '\n' -> sb.append("\\n");
+                case '\r' -> sb.append("\\r");
+                case '\t' -> sb.append("\\t");
+                case '$' -> sb.append(i + 1 < value.length() && value.charAt(i + 1) == '{' ? "$$" : "$");
+                case '%' -> sb.append(i + 1 < value.length() && value.charAt(i + 1) == '{' ? "%%" : "%");
+                default -> {
+                    if (!Character.isISOControl(c)) {
+                        sb.append(c);
+                    }
+                }
+            }
+        }
+        return sb.append('"').toString();
+    }
 
-    private boolean needsQuotes(String cmd) {
-        return cmd.contains(":") ||
-                cmd.contains("#") ||
-                cmd.contains("'") ||
-                cmd.contains("&") ||
-                cmd.contains("*") ||
-                cmd.contains("!") ||
-                cmd.contains("|") ||
-                cmd.contains(">") ||
-                cmd.contains("[") ||
-                cmd.contains("]") ||
-                cmd.contains("{") ||
-                cmd.contains("}");
+    /**
+     * Nome de VM válido no Proxmox (formato DNS): minúsculas, dígitos e hífen, até 63 caracteres.
+     */
+    static String vmName(Application application) {
+        String base = Normalizer.normalize(application.getName() == null ? "" : application.getName(), Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase()
+                .replaceAll("[^a-z0-9]+", "-")
+                .replaceAll("^-+|-+$", "");
+        String prefix = "app-" + application.getId();
+        String name = base.isEmpty() ? prefix : prefix + "-" + base;
+        if (name.length() > 63) {
+            name = name.substring(0, 63).replaceAll("-+$", "");
+        }
+        return name;
+    }
+
+    private List<String> collectCommands(List<List<String>> resourcesList) {
+        List<String> commands = new ArrayList<>();
+        if (resourcesList != null) {
+            for (List<String> cmdList : resourcesList) {
+                for (String cmd : cmdList) {
+                    if (cmd == null) {
+                        continue;
+                    }
+                    String cleanCmd = cmd.trim();
+                    if (cleanCmd.endsWith(",")) {
+                        cleanCmd = cleanCmd.substring(0, cleanCmd.length() - 1).trim();
+                    }
+                    if (!cleanCmd.isEmpty()) {
+                        commands.add(cleanCmd);
+                    }
+                }
+            }
+        }
+        if (commands.isEmpty()) {
+            commands.add("echo 'Nenhum comando adicional configurado'");
+        }
+        return commands;
     }
 }

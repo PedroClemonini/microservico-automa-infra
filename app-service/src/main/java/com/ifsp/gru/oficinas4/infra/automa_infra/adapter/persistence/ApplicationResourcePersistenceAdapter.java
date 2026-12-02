@@ -91,4 +91,9 @@ public class ApplicationResourcePersistenceAdapter implements ApplicationResourc
                 .map(mapper::toDomain)
                 .collect(Collectors.toList());
     }
+
+    @Override
+    public void deleteByApplicationId(Long applicationId) {
+        repository.deleteByApplicationId(applicationId);
+    }
 }

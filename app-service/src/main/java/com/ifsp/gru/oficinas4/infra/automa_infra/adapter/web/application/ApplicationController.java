@@ -5,7 +5,11 @@ import com.ifsp.gru.oficinas4.infra.automa_infra.adapter.web.application.dto.App
 import com.ifsp.gru.oficinas4.infra.automa_infra.adapter.web.application.dto.ApplicationResponse;
 import com.ifsp.gru.oficinas4.infra.automa_infra.adapter.web.application.mapper.ApplicationWebMapper;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.Application;
+import com.ifsp.gru.oficinas4.infra.automa_infra.adapter.web.application.dto.DeploymentResponse;
+import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.Deployment;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.application.*;
+import com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.deployment.GetDeploymentUseCase;
+import com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.deployment.ListDeploymentsUseCase;
 import com.ifsp.gru.oficinas4.infra.automa_infra.exception.UnauthorizedException;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -26,8 +30,10 @@ public class ApplicationController {
     private final ListApplicationsUseCase listUseCase;
     private final UpdateApplicationUseCase updateUseCase;
     private final DeleteApplicationUseCase deleteUseCase;
-    private final UpdateApplicationStatusUseCase updateStatusUseCase;
     private final DeployApplicationUseCase deployUseCase;
+    private final DestroyApplicationUseCase destroyUseCase;
+    private final ListDeploymentsUseCase listDeploymentsUseCase;
+    private final GetDeploymentUseCase getDeploymentUseCase;
 
     private final ApplicationWebMapper mapper;
     private final JwtService jwtService;
@@ -89,18 +95,6 @@ public class ApplicationController {
         return ResponseEntity.ok(mapper.toResponse(updated));
     }
 
-    @PatchMapping("/{id}/status")
-    public ResponseEntity<ApplicationResponse> updateStatus(
-            @PathVariable Long id,
-            @RequestParam String newStatus,
-            Authentication authentication) {
-
-        Long userId = extractUserIdFromAuth(authentication);
-        Application updated = updateStatusUseCase.execute(id, newStatus, userId);
-
-        return ResponseEntity.ok(mapper.toResponse(updated));
-    }
-
     @PostMapping("/{id}/deploy")
     public ResponseEntity<ApplicationResponse> deploy(
             @PathVariable Long id,
@@ -112,6 +106,42 @@ public class ApplicationController {
         return ResponseEntity
                 .status(HttpStatus.ACCEPTED)
                 .body(mapper.toResponse(applicationInProcess));
+    }
+
+    /** Remove a VM da aplicação no Proxmox (terraform destroy). Acompanhe pelo WebSocket. */
+    @PostMapping("/{id}/destroy")
+    public ResponseEntity<ApplicationResponse> destroy(
+            @PathVariable Long id,
+            Authentication authentication) {
+
+        Long userId = extractUserIdFromAuth(authentication);
+        Application applicationInProcess = destroyUseCase.execute(id, userId);
+        return ResponseEntity
+                .status(HttpStatus.ACCEPTED)
+                .body(mapper.toResponse(applicationInProcess));
+    }
+
+    /** Histórico de deploys/destroys da aplicação (sem o log). */
+    @GetMapping("/{id}/deployments")
+    public ResponseEntity<Page<DeploymentResponse>> listDeployments(
+            @PathVariable Long id,
+            Pageable pageable,
+            Authentication authentication) {
+
+        Long userId = extractUserIdFromAuth(authentication);
+        Page<Deployment> page = listDeploymentsUseCase.execute(id, userId, pageable);
+        return ResponseEntity.ok(page.map(DeploymentResponse::from));
+    }
+
+    /** Detalhe de uma execução, com o log completo do Terraform. */
+    @GetMapping("/{id}/deployments/{deploymentId}")
+    public ResponseEntity<DeploymentResponse> getDeployment(
+            @PathVariable Long id,
+            @PathVariable Long deploymentId,
+            Authentication authentication) {
+
+        Long userId = extractUserIdFromAuth(authentication);
+        return ResponseEntity.ok(DeploymentResponse.from(getDeploymentUseCase.execute(id, deploymentId, userId)));
     }
 
     @DeleteMapping("/{id}")

@@ -8,7 +8,7 @@ import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.applicationResources.
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.resources.ResourceRepositoryPort;
 import com.ifsp.gru.oficinas4.infra.automa_infra.exception.BusinessException;
 import com.ifsp.gru.oficinas4.infra.automa_infra.exception.ResourceNotFoundException;
-import com.ifsp.gru.oficinas4.infra.automa_infra.exception.UnauthorizedException;
+import com.ifsp.gru.oficinas4.infra.automa_infra.exception.ForbiddenException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Service;
@@ -28,8 +28,8 @@ public class UpdateApplicationResourceUseCase {
         ApplicationResource existing = repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Vínculo não encontrado com ID: " + id));
 
-        if (!existing.getApplication().getCreatedById().equals(requestingUserId)) {
-            throw new UnauthorizedException("Você não tem permissão para alterar este vínculo.");
+        if (!requestingUserId.equals(existing.getApplication().getCreatedById())) {
+            throw new ForbiddenException("Você não tem permissão para alterar este vínculo.");
         }
 
 
@@ -48,8 +48,8 @@ public class UpdateApplicationResourceUseCase {
                         .orElseThrow(() -> new ResourceNotFoundException("Aplicação de destino não encontrada com ID: " + newAppId));
 
 
-                if (!newApplication.getCreatedById().equals(requestingUserId)) {
-                    throw new UnauthorizedException("Você não pode mover um recurso para uma aplicação que não é sua.");
+                if (!requestingUserId.equals(newApplication.getCreatedById())) {
+                    throw new ForbiddenException("Você não pode mover um recurso para uma aplicação que não é sua.");
                 }
 
                 existing.setApplication(newApplication);
@@ -65,6 +65,12 @@ public class UpdateApplicationResourceUseCase {
             if (!newResId.equals(currentResId)) {
                 Resource newResource = resourceRepository.findById(newResId)
                         .orElseThrow(() -> new ResourceNotFoundException("Recurso não encontrado com ID: " + newResId));
+                if (!requestingUserId.equals(newResource.getCreatedById())) {
+                    throw new ForbiddenException("Você só pode vincular recursos criados por você.");
+                }
+                if (Boolean.FALSE.equals(newResource.getActive())) {
+                    throw new BusinessException("Não é possível vincular um recurso inativo.");
+                }
 
                 existing.setResources(newResource);
                 currentResId = newResId; // Atualiza variável de controle

@@ -20,8 +20,6 @@ public class  ApplicationWebMapper {
         domain.setDescription(request.getDescription());
         domain.setSshUser(request.getSshUser());
         domain.setSshPassword(request.getSshPassword());
-        domain.setIpAddress(request.getIpAddress());
-        domain.setStatus(request.getStatus());
 
 
         return domain;

@@ -5,6 +5,8 @@ import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.resourceTypes.Resourc
 
 import com.ifsp.gru.oficinas4.infra.automa_infra.exception.DuplicateResourceException;
 import com.ifsp.gru.oficinas4.infra.automa_infra.exception.ResourceNotFoundException;
+import com.ifsp.gru.oficinas4.infra.automa_infra.exception.BusinessException;
+import com.ifsp.gru.oficinas4.infra.automa_infra.exception.ForbiddenException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Service;
@@ -22,11 +24,11 @@ public class UpdateResourceTypeUseCase {
     public ResourceType execute(Long id, ResourceType incomingData, Long requestingUserId) {
 
         ResourceType existing = repository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Tipo de Recurso não encontrado: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Tipo de Recurso não encontrado: " + id));
 
 
-        if (!existing.getCreatedById().equals(requestingUserId)) {
-            throw new RuntimeException("Permissão negada. Você não é o dono deste Tipo de Recurso.");
+        if (!requestingUserId.equals(existing.getCreatedById())) {
+            throw new ForbiddenException("Permissão negada. Você não é o dono deste Tipo de Recurso.");
         }
 
         if (incomingData.getName() != null && !incomingData.getName().isBlank()) {
