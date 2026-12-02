@@ -1,0 +1,19 @@
+/* Cloudflare Kumo + Tailwind v4. A ordem importa: Kumo antes do tailwindcss. */
+@source "../node_modules/@cloudflare/kumo/dist/**/*.{js,jsx,ts,tsx}";
+@import "@cloudflare/kumo/styles/tailwind";
+@import "tailwindcss";
+
+/* Poucas regras próprias: só o que o Kumo não oferece pronto. */
+@layer base {
+  html, body, #root { min-height: 100%; }
+  body { @apply bg-kumo-recessed text-kumo-default antialiased; }
+}
+
+@layer components {
+  /* Console do Terraform (sempre escuro, como um terminal) */
+  .log-viewer {
+    @apply m-0 max-h-[420px] min-h-[120px] overflow-auto rounded-lg px-4 py-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words;
+    background: #0b1020;
+    color: #d1d9e6;
+  }
+}
