@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import com.ifsp.gru.oficinas4.infra.automa_infra.Configuration.JwtService;
 import org.springframework.lang.NonNull;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
@@ -24,6 +25,8 @@ import java.util.List;
 @Component
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
+
+    public static final String ROLE_ADMIN = "ROLE_ADMIN";
 
     private final JwtService jwtService;
 
@@ -64,10 +67,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
                 if (!jwtService.isTokenExpired(jwt)) {
                     Long userId = jwtService.extractUserId(jwt);
+                    // O papel vem do claim assinado "role" (nunca do e-mail)
+                    String role = jwtService.extractRole(jwt);
                     UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
                             userId,
                             null,
-                            Collections.emptyList()
+                            List.of(new SimpleGrantedAuthority("ROLE_" + role))
                     );
 
                     authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));

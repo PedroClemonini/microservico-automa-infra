@@ -1,6 +1,7 @@
 package com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.resourceType;
 
 
+import com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.security.AccessPolicy;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.ResourceType;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.resourceTypes.ResourceTypeRepositoryPort;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.resources.ResourceRepositoryPort;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class DeleteResourceTypeUseCase {
 
     private final ResourceTypeRepositoryPort repository;
+    private final AccessPolicy accessPolicy;
 
     private final ResourceRepositoryPort resourceRepository;
 
@@ -28,9 +30,7 @@ public class DeleteResourceTypeUseCase {
                 .orElseThrow(() -> new ResourceNotFoundException("Tipo não encontrado: " + id));
 
 
-        if (!requestingUserId.equals(rt.getCreatedById())) {
-            throw new ForbiddenException("Permissão negada.");
-        }
+        accessPolicy.requireAdmin("excluir tipos de recurso");
 
 
         if (resourceRepository.existsByResourceTypeId(id)) {

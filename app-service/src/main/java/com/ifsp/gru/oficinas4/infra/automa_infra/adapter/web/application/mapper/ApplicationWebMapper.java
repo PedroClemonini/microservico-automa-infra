@@ -5,6 +5,7 @@ import com.ifsp.gru.oficinas4.infra.automa_infra.adapter.web.application.dto.App
 import com.ifsp.gru.oficinas4.infra.automa_infra.adapter.web.application.dto.ApplicationResponse;
 
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.Application;
+import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.Hostnames;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -20,6 +21,12 @@ public class  ApplicationWebMapper {
         domain.setDescription(request.getDescription());
         domain.setSshUser(request.getSshUser());
         domain.setSshPassword(request.getSshPassword());
+        domain.setSshPublicKeys(request.getSshPublicKeys());
+        domain.setOperatingSystem(request.getOperatingSystem());
+        domain.setHostname(request.getHostname());
+        domain.setCpuCores(request.getCpuCores());
+        domain.setMemoryMb(request.getMemoryMb());
+        domain.setDiskGb(request.getDiskGb());
 
 
         return domain;
@@ -34,7 +41,17 @@ public class  ApplicationWebMapper {
         response.setDescription(domain.getDescription());
         response.setStatus(domain.getStatus());
         response.setSshUser(domain.getSshUser());
+        response.setSshPublicKeys(domain.getSshPublicKeys());
+        response.setOperatingSystem(domain.getOperatingSystem());
+        response.setHostname(domain.getHostname());
+        response.setVmName(domain.getId() != null ? Hostnames.vmName(domain) : null);
         response.setIpAddress(domain.getIpAddress());
+        response.setVmId(domain.getVmId());
+        response.setManagementEnabled(Boolean.TRUE.equals(domain.getManagementEnabled()) && domain.getVmId() != null);
+        // Sempre os valores efetivos (aplicações antigas recebem os do tamanho LEGACY)
+        response.setCpuCores(domain.vmSize().cpuCores());
+        response.setMemoryMb(domain.vmSize().memoryMb());
+        response.setDiskGb(domain.vmSize().diskGb());
 
         response.setCreatedAt(domain.getCreatedAt());
         response.setUpdatedAt(domain.getUpdatedAt());

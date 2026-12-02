@@ -47,6 +47,9 @@ public class ApplicationResourceWebMapper {
         ApplicationResourceResponse response = new ApplicationResourceResponse();
         response.setId(domain.getId());
         response.setAddedAt(domain.getAddedAt());
+        response.setAppliedAt(domain.getAppliedAt());
+        response.setLastError(domain.getLastError());
+        response.setFailedAt(domain.getFailedAt());
 
         if (domain.getApplication() != null) {
             response.setApplication(applicationMapper.toResponse(domain.getApplication()));

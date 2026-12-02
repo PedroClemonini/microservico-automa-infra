@@ -10,4 +10,7 @@ public interface ProvisioningJobPort {
     void startDeploy(Long applicationId, Long deploymentId, Long userId);
 
     void startDestroy(Long applicationId, Long deploymentId, Long userId);
+
+    /** Só Ansible: aplica a configuração na VM existente. */
+    void startConfigure(Long applicationId, Long deploymentId, Long userId);
 }

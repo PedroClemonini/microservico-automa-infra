@@ -115,6 +115,11 @@ public class ApplicationPersistenceAdapter implements ApplicationRepositoryPort 
         return repository.findByStatusIn(statuses).stream().map(mapper::toDomain).toList();
     }
 
+    @Override
+    public Optional<Application> findByVmId(Integer vmId) {
+        return repository.findFirstByVmId(vmId).map(mapper::toDomain);
+    }
+
     // --- LÓGICA COMPLEXA / AVANÇADA ---
 
     @Override
@@ -142,5 +147,15 @@ public class ApplicationPersistenceAdapter implements ApplicationRepositoryPort 
     @Override
     public long countByCreatedByIdAndStatus(Long userId, String status) {
         return repository.countByCreatedByIdAndStatus(userId, status);
+    }
+
+    @Override
+    public List<Application> listByOwner(Long userId) {
+        return repository.findByCreatedById(userId).stream().map(mapper::toDomain).toList();
+    }
+
+    @Override
+    public List<Application> listAll() {
+        return repository.findAll().stream().map(mapper::toDomain).toList();
     }
 }

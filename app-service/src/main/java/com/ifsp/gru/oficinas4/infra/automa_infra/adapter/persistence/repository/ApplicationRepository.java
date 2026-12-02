@@ -17,6 +17,7 @@ public interface ApplicationRepository extends JpaRepository<ApplicationJpaEntit
     List<ApplicationJpaEntity> findByStatus(String status);
     List<ApplicationJpaEntity> findByCreatedById(Long userId);
     List<ApplicationJpaEntity> findByStatusIn(Collection<String> statuses);
+    java.util.Optional<ApplicationJpaEntity> findFirstByVmId(Integer vmId);
 
     boolean existsByNameAndCreatedById(String name, Long userId);
     Page<ApplicationJpaEntity> findByNameContainingIgnoreCaseAndStatusAndCreatedById(String name, String status, Long createdById, Pageable pageable);

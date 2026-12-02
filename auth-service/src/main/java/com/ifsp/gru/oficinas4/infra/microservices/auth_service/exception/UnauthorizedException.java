@@ -1,4 +1,4 @@
-package com.ifsp.gru.oficinas4.infra.automa_infra.exception;
+package com.ifsp.gru.oficinas4.infra.microservices.auth_service.exception;
 
 public class UnauthorizedException extends RuntimeException {
     public UnauthorizedException(String message) {

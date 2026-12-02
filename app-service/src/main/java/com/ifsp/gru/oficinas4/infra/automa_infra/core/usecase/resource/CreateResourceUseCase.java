@@ -1,5 +1,6 @@
 package com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.resource;
 
+import com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.security.AccessPolicy;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.resources.ResourceRepositoryPort;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.resourceTypes.ResourceTypeRepositoryPort;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.Resource;
@@ -16,11 +17,14 @@ import java.time.LocalDateTime;
 public class CreateResourceUseCase {
 
     private final ResourceRepositoryPort resourceRepository;
+    private final AccessPolicy accessPolicy;
     private final ResourceTypeRepositoryPort resourceTypeRepository;
+    private final AnsibleTaskRules ansibleTaskRules;
 
 
     @Transactional
     public Resource execute(Resource dto, Long userId, String userName, String userEmail) {
+        accessPolicy.requireAdmin("criar recursos");
 
         ResourceType resourceType = resourceTypeRepository.findById(dto.getResourceType().getId())
                 .orElseThrow(() -> new ResourceNotFoundException(
@@ -34,7 +38,10 @@ public class CreateResourceUseCase {
         resource.setName(dto.getName());
         resource.setDescription(dto.getDescription());
         resource.setVersion(dto.getVersion());
+        resource.setKind(Resource.KIND_ANSIBLE.equalsIgnoreCase(dto.getKind()) ? Resource.KIND_ANSIBLE : Resource.KIND_SCRIPT);
         resource.setCodeSnippet(dto.getCodeSnippet());
+        resource.setAnsibleTasks(Resource.KIND_ANSIBLE.equals(resource.getKind()) ? dto.getAnsibleTasks() : null);
+        ansibleTaskRules.check(resource);
         resource.setActive(dto.getActive() != null ? dto.getActive() : true);
         resource.setCreatedById(userId);
         resource.setCreatedByName(userName);

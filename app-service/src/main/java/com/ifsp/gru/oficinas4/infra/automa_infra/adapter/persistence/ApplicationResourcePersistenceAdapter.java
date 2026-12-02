@@ -51,19 +51,6 @@ public class ApplicationResourcePersistenceAdapter implements ApplicationResourc
     }
 
     @Override
-    public List<List<String>> findCodeSnippetsByApplicationId(Long applicationId) {
-        List<ApplicationResourceJpaEntity> entities = repository.findAllByApplicationId(applicationId);
-
-        return entities.stream()
-                .map(mapper::toDomain)
-                .map(ApplicationResource::getResources)
-                .filter(Objects::nonNull)
-                .map(resource -> resource.getCodeSnippet()) // Assume List<String> no domínio
-                .filter(list -> list != null && !list.isEmpty())
-                .collect(Collectors.toList());
-    }
-
-    @Override
     public Page<ApplicationResource> findAll(Pageable pageable) {
         return repository.findAll(pageable).map(mapper::toDomain);
     }
@@ -95,5 +82,27 @@ public class ApplicationResourcePersistenceAdapter implements ApplicationResourc
     @Override
     public void deleteByApplicationId(Long applicationId) {
         repository.deleteByApplicationId(applicationId);
+    }
+
+    @Override
+    public void markApplied(java.util.Collection<Long> linkIds, java.time.LocalDateTime appliedAt) {
+        if (linkIds != null && !linkIds.isEmpty()) {
+            repository.markApplied(linkIds, appliedAt);
+        }
+    }
+
+    @Override
+    public void markFailed(Long linkId, String error, java.time.LocalDateTime failedAt) {
+        repository.markFailed(linkId, error, failedAt);
+    }
+
+    @Override
+    public void clearAppliedByApplicationId(Long applicationId) {
+        repository.resetByApplicationId(applicationId);
+    }
+
+    @Override
+    public int markPendingByResourceId(Long resourceId) {
+        return repository.markPendingByResourceId(resourceId);
     }
 }

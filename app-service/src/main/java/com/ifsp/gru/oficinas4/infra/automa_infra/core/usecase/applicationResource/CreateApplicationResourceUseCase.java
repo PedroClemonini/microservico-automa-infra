@@ -1,5 +1,6 @@
 package com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.applicationResource;
 
+import com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.security.AccessPolicy;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.Application;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.ApplicationResource;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.Resource;
@@ -20,6 +21,7 @@ public class CreateApplicationResourceUseCase {
 
     private final ApplicationResourceRepositoryPort repository;
     private final ApplicationRepositoryPort applicationRepository;
+    private final AccessPolicy accessPolicy;
     private final ResourceRepositoryPort resourceRepository;
 
     @Transactional
@@ -29,9 +31,7 @@ public class CreateApplicationResourceUseCase {
         Application application = applicationRepository.findById(applicationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Aplicação não encontrada com ID: " + applicationId));
 
-        if (!userId.equals(application.getCreatedById())) {
-            throw new ForbiddenException("Você não tem permissão para modificar esta aplicação.");
-        }
+        accessPolicy.requireAccess(application.getCreatedById(), userId, "Você não tem permissão para modificar esta aplicação.");
 
 
         boolean alreadyLinked = repository.existsByApplicationIdAndResourceId(applicationId, resourceId);
@@ -43,9 +43,7 @@ public class CreateApplicationResourceUseCase {
         Resource resource = resourceRepository.findById(resourceId)
                 .orElseThrow(() -> new ResourceNotFoundException("Recurso não encontrado com ID: " + resourceId));
 
-        if (!userId.equals(resource.getCreatedById())) {
-            throw new ForbiddenException("Você só pode vincular recursos criados por você.");
-        }
+        // Recursos são um catálogo compartilhado: basta estar ativo
 
         if (Boolean.FALSE.equals(resource.getActive())) {
             throw new BusinessException("Não é possível vincular um recurso inativo.");

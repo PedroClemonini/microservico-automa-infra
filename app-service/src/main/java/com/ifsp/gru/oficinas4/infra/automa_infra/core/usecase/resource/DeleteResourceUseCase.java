@@ -1,5 +1,6 @@
 package com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.resource;
 
+import com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.security.AccessPolicy;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.Resource;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.applicationResources.ApplicationResourceRepositoryPort;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.resources.ResourceRepositoryPort;
@@ -17,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class DeleteResourceUseCase {
 
     private final ResourceRepositoryPort resourceRepository;
+    private final AccessPolicy accessPolicy;
 
     private final ApplicationResourceRepositoryPort applicationResourceRepository;
 
@@ -30,9 +32,7 @@ public class DeleteResourceUseCase {
 
 
 
-        if (!requestingUserId.equals(resource.getCreatedById())) {
-            throw new ForbiddenException("Você não tem permissão para excluir este recurso.");
-        }
+        accessPolicy.requireAdmin("excluir recursos");
 
 
         boolean isInUse = applicationResourceRepository.existsByResourceId(resourceId);

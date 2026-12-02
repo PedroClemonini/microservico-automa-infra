@@ -24,6 +24,8 @@ public class ResourceMapper {
         entity.setDescription(domain.getDescription());
         entity.setVersion(domain.getVersion());
         entity.setCodeSnippet(domain.getCodeSnippet());
+        entity.setKind(domain.getKind());
+        entity.setAnsibleTasks(domain.getAnsibleTasks());
         entity.setActive(domain.getActive());
         entity.setCreatedAt(domain.getCreatedAt());
         entity.setUpdatedAt(domain.getUpdatedAt());
@@ -53,6 +55,8 @@ public class ResourceMapper {
         domain.setDescription(entity.getDescription());
         domain.setVersion(entity.getVersion());
         domain.setCodeSnippet(entity.getCodeSnippet());
+        domain.setKind(entity.getKind());
+        domain.setAnsibleTasks(entity.getAnsibleTasks());
         domain.setActive(entity.getActive());
         domain.setCreatedAt(entity.getCreatedAt());
         domain.setUpdatedAt(entity.getUpdatedAt());

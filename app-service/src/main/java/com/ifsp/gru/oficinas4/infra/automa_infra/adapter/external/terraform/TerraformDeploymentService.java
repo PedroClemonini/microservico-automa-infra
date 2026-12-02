@@ -31,7 +31,7 @@ public class TerraformDeploymentService implements ProvisioningPort {
     private final ObjectMapper objectMapper;
 
     @Override
-    public ProvisioningResult provision(Application application, List<List<String>> resourceSnippets, Consumer<String> logSink) {
+    public ProvisioningResult provision(Application application, Consumer<String> logSink) {
         if (application.getId() == null) {
             throw new BusinessException("A Aplicação deve ser salva e possuir um ID antes do deploy.");
         }
@@ -40,15 +40,24 @@ public class TerraformDeploymentService implements ProvisioningPort {
 
         try {
             File workDir = directoryManager.getOrCreateWorkDir(application.getId());
-            writeConfiguration(workDir, application, resourceSnippets);
+            writeConfiguration(workDir, application);
 
             Map<String, String> env = terraformEnvironment();
             executor.init(workDir, env, output);
-            executor.apply(workDir, env, output);
+            // "Creation complete" da VM = criada agora (nova ou recriada, ex.: troca de SO)
+            java.util.concurrent.atomic.AtomicBoolean vmCreated = new java.util.concurrent.atomic.AtomicBoolean(false);
+            executor.apply(workDir, env, line -> {
+                if (line.contains("proxmox_virtual_environment_vm.ubuntu_vm2: Creation complete")) {
+                    vmCreated.set(true);
+                }
+                output.accept(line);
+            });
 
-            String publicIp = extractPublicIpFromOutput(executor.outputJson(workDir, env));
-            log.info("Provisionamento da aplicação {} concluído. IP: {}", application.getId(), publicIp);
-            return new ProvisioningResult(publicIp);
+            String outputJson = executor.outputJson(workDir, env);
+            String publicIp = extractPublicIpFromOutput(outputJson);
+            Integer vmId = extractVmIdFromOutput(outputJson);
+            log.info("Provisionamento da aplicação {} concluído. VMID: {} IP: {}", application.getId(), vmId, publicIp);
+            return new ProvisioningResult(publicIp, vmId, vmCreated.get());
 
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -73,8 +82,9 @@ public class TerraformDeploymentService implements ProvisioningPort {
 
         try {
             File dir = workDir.get();
-            // Regera a configuração para usar a versão atual (ex.: após rotação de credenciais)
-            writeConfiguration(dir, application, List.of());
+            // Regera o main.tf para usar a versão atual (ex.: após rotação de credenciais). O cloud-init fica como
+            // está: o destroy não depende dele (nem do ansible-service, que gera a chave que vai nele).
+            writeMainTf(dir, application);
 
             Map<String, String> env = terraformEnvironment();
             executor.init(dir, env, output);
@@ -92,9 +102,16 @@ public class TerraformDeploymentService implements ProvisioningPort {
         }
     }
 
-    private void writeConfiguration(File workDir, Application application, List<List<String>> snippets) throws java.io.IOException {
+    private void writeMainTf(File workDir, Application application) throws java.io.IOException {
+        if (!new File(workDir, TerraformContentGenerator.CLOUD_INIT_FILE).exists()) {
+            directoryManager.writeFile(workDir, TerraformContentGenerator.CLOUD_INIT_FILE, "#cloud-config\n");
+        }
+        directoryManager.writeFile(workDir, "main.tf", contentGenerator.generateMainTfContent(application));
+    }
+
+    private void writeConfiguration(File workDir, Application application) throws java.io.IOException {
         directoryManager.writeFile(workDir, TerraformContentGenerator.CLOUD_INIT_FILE,
-                contentGenerator.generateCloudConfigYaml(application, snippets));
+                contentGenerator.generateCloudConfigYaml(application));
         directoryManager.writeFile(workDir, "main.tf", contentGenerator.generateMainTfContent(application));
     }
 
@@ -129,6 +146,16 @@ public class TerraformDeploymentService implements ProvisioningPort {
             result = result.replace(secret, MASK);
         }
         return result;
+    }
+
+    private Integer extractVmIdFromOutput(String outputJson) {
+        try {
+            JsonNode node = objectMapper.readTree(outputJson).path("vm_id").path("value");
+            return node.canConvertToInt() && node.asInt() > 0 ? node.asInt() : null;
+        } catch (Exception e) {
+            log.warn("Não foi possível ler o vm_id do output do Terraform: {}", e.getMessage());
+            return null;
+        }
     }
 
     private String extractPublicIpFromOutput(String outputJson) {

@@ -1,5 +1,6 @@
 package com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.application;
 
+import com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.security.AccessPolicy;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.Application;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.ApplicationStatus;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.application.ApplicationRepositoryPort;
@@ -15,12 +16,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class DeleteApplicationUseCase {
 
     private final ApplicationRepositoryPort applicationRepository;
+    private final AccessPolicy accessPolicy;
     private final ApplicationResourceRepositoryPort applicationResourceRepository;
     private final DeploymentRepositoryPort deploymentRepository;
 
     @Transactional
     public void execute(Long applicationId, Long requestingUserId) {
-        Application app = ApplicationAccess.findOwned(applicationRepository, applicationId, requestingUserId, "excluir");
+        Application app = ApplicationAccess.findAccessible(applicationRepository, accessPolicy, applicationId, requestingUserId, "excluir");
 
         if (ApplicationStatus.isBusy(app.getStatus())) {
             throw new BusinessException("Aguarde a operação em andamento terminar antes de excluir a aplicação.");

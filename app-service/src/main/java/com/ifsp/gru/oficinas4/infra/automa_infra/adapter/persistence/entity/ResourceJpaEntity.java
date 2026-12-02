@@ -46,6 +46,13 @@ public class ResourceJpaEntity {
     @Column(name = "code_snippet", columnDefinition = "TEXT")
     @Convert(converter = StringListConverter.class)
     private List<String> codeSnippet;
+
+    @Column(name = "kind", length = 20)
+    private String kind;
+
+    @Column(name = "ansible_tasks", columnDefinition = "TEXT")
+    private String ansibleTasks;
+
     private Boolean active = true;
 
     @Column(name = "created_at")

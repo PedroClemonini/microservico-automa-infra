@@ -21,6 +21,8 @@ public class ResourceWebMapper {
         domain.setDescription(request.getDescription());
         domain.setVersion(request.getVersion());
         domain.setCodeSnippet(request.getCodeSnippet());
+        domain.setKind(request.getKind());
+        domain.setAnsibleTasks(request.getAnsibleTasks());
 
         if (request.getActive() != null) {
             domain.setActive(request.getActive());
@@ -45,6 +47,8 @@ public class ResourceWebMapper {
         response.setDescription(domain.getDescription());
         response.setVersion(domain.getVersion());
         response.setCodeSnippet(domain.getCodeSnippet());
+        response.setKind(domain.effectiveKind());
+        response.setAnsibleTasks(domain.getAnsibleTasks());
         response.setActive(domain.getActive());
         response.setCreatedAt(domain.getCreatedAt());
         response.setUpdatedAt(domain.getUpdatedAt());

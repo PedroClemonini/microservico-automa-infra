@@ -20,8 +20,6 @@ public interface ApplicationResourceRepositoryPort {
 
     boolean existsByApplicationIdAndResourceId(Long applicationId, Long resourceId);
 
-    List<List<String>> findCodeSnippetsByApplicationId(Long applicationId);
-
     Page<ApplicationResource> findAll(Pageable pageable);
 
     List<ApplicationResource> findByApplicationId(Long applicationId);
@@ -33,4 +31,16 @@ public interface ApplicationResourceRepositoryPort {
     boolean existsByResourceId(Long resourceId);
 
     void deleteByApplicationId(Long applicationId);
+
+    /** Os comandos rodaram com sucesso na VM: aplicado, e limpa a falha anterior. */
+    void markApplied(java.util.Collection<Long> linkIds, java.time.LocalDateTime appliedAt);
+
+    /** Os comandos falharam: o vínculo fica pendente e guarda a saída do erro. */
+    void markFailed(Long linkId, String error, java.time.LocalDateTime failedAt);
+
+    /** Todos os vínculos da aplicação voltam a pendente, sem falhas (a VM deixou de existir). */
+    void clearAppliedByApplicationId(Long applicationId);
+
+    /** Os comandos do recurso mudaram: onde já estava aplicado volta a pendente. Devolve quantos vínculos mudaram. */
+    int markPendingByResourceId(Long resourceId);
 }

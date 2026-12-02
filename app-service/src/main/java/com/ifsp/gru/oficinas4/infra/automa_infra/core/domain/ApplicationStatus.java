@@ -16,9 +16,11 @@ public final class ApplicationStatus {
     public static final String DESTROYING = "DESTROYING";
     public static final String DESTROYED = "DESTROYED";
     public static final String DESTROY_FAILED = "DESTROY_FAILED";
+    /** Ansible aplicando mudanças dentro da VM; ao terminar volta para DEPLOYED. */
+    public static final String CONFIGURING = "CONFIGURING";
 
-    /** Há uma operação de Terraform em andamento: nada mais pode ser disparado. */
-    private static final Set<String> BUSY = Set.of(DEPLOYING, DESTROYING);
+    /** Há uma operação (Terraform ou Ansible) em andamento: nada mais pode ser disparado. */
+    private static final Set<String> BUSY = Set.of(DEPLOYING, DESTROYING, CONFIGURING);
 
     /** Pode existir infraestrutura criada no Proxmox (inclusive parcial, após falha). */
     private static final Set<String> MAY_HAVE_INFRASTRUCTURE =

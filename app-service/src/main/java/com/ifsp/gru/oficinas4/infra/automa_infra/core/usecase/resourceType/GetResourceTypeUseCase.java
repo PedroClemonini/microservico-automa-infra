@@ -21,9 +21,7 @@ public class GetResourceTypeUseCase {
         ResourceType rt = repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Tipo não encontrado: " + id));
 
-        if (!requestingUserId.equals(rt.getCreatedById())) {
-            throw new ForbiddenException("Permissão negada.");
-        }
+        // Catálogo compartilhado entre todos os usuários
         return rt;
     }
 }

@@ -1,5 +1,6 @@
 package com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.applicationResource;
 
+import com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.security.AccessPolicy;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.Application;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.ApplicationResource;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.Resource;
@@ -20,6 +21,7 @@ public class UpdateApplicationResourceUseCase {
 
     private final ApplicationResourceRepositoryPort repository;
     private final ApplicationRepositoryPort applicationRepository;
+    private final AccessPolicy accessPolicy;
     private final ResourceRepositoryPort resourceRepository;
 
     @Transactional
@@ -28,7 +30,7 @@ public class UpdateApplicationResourceUseCase {
         ApplicationResource existing = repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Vínculo não encontrado com ID: " + id));
 
-        if (!requestingUserId.equals(existing.getApplication().getCreatedById())) {
+        if (!accessPolicy.canAccess(existing.getApplication().getCreatedById(), requestingUserId)) {
             throw new ForbiddenException("Você não tem permissão para alterar este vínculo.");
         }
 
@@ -48,12 +50,16 @@ public class UpdateApplicationResourceUseCase {
                         .orElseThrow(() -> new ResourceNotFoundException("Aplicação de destino não encontrada com ID: " + newAppId));
 
 
-                if (!requestingUserId.equals(newApplication.getCreatedById())) {
+                if (!accessPolicy.canAccess(newApplication.getCreatedById(), requestingUserId)) {
                     throw new ForbiddenException("Você não pode mover um recurso para uma aplicação que não é sua.");
                 }
 
                 existing.setApplication(newApplication);
                 currentAppId = newAppId;
+                // Outra VM: ainda não rodou lá
+                existing.setAppliedAt(null);
+                existing.setLastError(null);
+                existing.setFailedAt(null);
                 changed = true;
             }
         }
@@ -65,15 +71,17 @@ public class UpdateApplicationResourceUseCase {
             if (!newResId.equals(currentResId)) {
                 Resource newResource = resourceRepository.findById(newResId)
                         .orElseThrow(() -> new ResourceNotFoundException("Recurso não encontrado com ID: " + newResId));
-                if (!requestingUserId.equals(newResource.getCreatedById())) {
-                    throw new ForbiddenException("Você só pode vincular recursos criados por você.");
-                }
+                // Recursos são um catálogo compartilhado: basta estar ativo
                 if (Boolean.FALSE.equals(newResource.getActive())) {
                     throw new BusinessException("Não é possível vincular um recurso inativo.");
                 }
 
                 existing.setResources(newResource);
                 currentResId = newResId; // Atualiza variável de controle
+                // Outro recurso: ainda não rodou na VM
+                existing.setAppliedAt(null);
+                existing.setLastError(null);
+                existing.setFailedAt(null);
                 changed = true;
             }
         }

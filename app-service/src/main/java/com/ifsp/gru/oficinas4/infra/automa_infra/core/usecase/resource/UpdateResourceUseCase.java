@@ -1,7 +1,9 @@
 package com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.resource;
 
+import com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.security.AccessPolicy;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.Resource;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.ResourceType;
+import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.applicationResources.ApplicationResourceRepositoryPort;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.resources.ResourceRepositoryPort;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.resourceTypes.ResourceTypeRepositoryPort;
 import com.ifsp.gru.oficinas4.infra.automa_infra.exception.ResourceNotFoundException;
@@ -17,7 +19,10 @@ import java.time.LocalDateTime;
 public class UpdateResourceUseCase {
 
     private final ResourceRepositoryPort resourceRepository;
+    private final AccessPolicy accessPolicy;
     private final ResourceTypeRepositoryPort resourceTypeRepository;
+    private final ApplicationResourceRepositoryPort applicationResourceRepository;
+    private final AnsibleTaskRules ansibleTaskRules;
 
     @Transactional
 
@@ -28,9 +33,7 @@ public class UpdateResourceUseCase {
                 .orElseThrow(() -> new ResourceNotFoundException("Recurso não encontrado com ID: " + id));
 
 
-        if (!requestingUserId.equals(existingResource.getCreatedById())) {
-            throw new ForbiddenException("Você não tem permissão para editar este recurso.");
-        }
+        accessPolicy.requireAdmin("editar recursos");
 
         if (incomingData.getResourceType() != null && incomingData.getResourceType().getId() != null) {
             Long newTypeId = incomingData.getResourceType().getId();
@@ -55,9 +58,24 @@ public class UpdateResourceUseCase {
             existingResource.setVersion(incomingData.getVersion());
         }
 
+        boolean commandsChanged = false;
         if (incomingData.getCodeSnippet() != null) {
+            commandsChanged = !incomingData.getCodeSnippet().equals(existingResource.getCodeSnippet());
             existingResource.setCodeSnippet(incomingData.getCodeSnippet());
         }
+        if (incomingData.getKind() != null) {
+            String kind = Resource.KIND_ANSIBLE.equalsIgnoreCase(incomingData.getKind()) ? Resource.KIND_ANSIBLE : Resource.KIND_SCRIPT;
+            commandsChanged |= !kind.equals(existingResource.effectiveKind());
+            existingResource.setKind(kind);
+        }
+        if (incomingData.getAnsibleTasks() != null) {
+            commandsChanged |= !incomingData.getAnsibleTasks().equals(existingResource.getAnsibleTasks());
+            existingResource.setAnsibleTasks(incomingData.getAnsibleTasks());
+        }
+        if (Resource.KIND_SCRIPT.equals(existingResource.effectiveKind())) {
+            existingResource.setAnsibleTasks(null);
+        }
+        ansibleTaskRules.check(existingResource);
 
         if (incomingData.getActive() != null) {
             existingResource.setActive(incomingData.getActive());
@@ -66,7 +84,12 @@ public class UpdateResourceUseCase {
 
         existingResource.setUpdatedAt(LocalDateTime.now());
 
-        return resourceRepository.save(existingResource);
+        Resource saved = resourceRepository.save(existingResource);
+        if (commandsChanged) {
+            // Comandos novos ainda não rodaram nas VMs: volta a pendente para o próximo "Aplicar configuração"/deploy
+            applicationResourceRepository.markPendingByResourceId(saved.getId());
+        }
+        return saved;
     }
 
     private boolean hasText(String text) {

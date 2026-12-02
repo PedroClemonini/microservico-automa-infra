@@ -15,7 +15,9 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 @Configuration
@@ -49,6 +51,10 @@ public class SecurityConfig {
 
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**").permitAll()  // Rotas públicas de autenticação
+                        // Página de erro do Spring: sem isto um 403 vira 401 no redirecionamento interno
+                        .requestMatchers("/error").permitAll()
+                        // Lista de usuários: só administradores (papel lido do banco pelo filtro JWT)
+                        .requestMatchers("/api/users/**").hasRole("ADMIN")
                         .requestMatchers("/api/public/**").permitAll() // Outras rotas públicas (se houver)
                         .anyRequest().authenticated()                  // Todas as outras precisam autenticação
                 )
@@ -58,6 +64,15 @@ public class SecurityConfig {
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )
 
+
+                // Sem token / token inválido -> 401; autenticado sem papel -> 403
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
+                        .accessDeniedHandler((request, response, denied) -> {
+                            response.setStatus(HttpStatus.FORBIDDEN.value());
+                            response.setContentType("application/json;charset=UTF-8");
+                            response.getWriter().write("{\"status\":403,\"message\":\"Apenas administradores podem fazer isso.\"}");
+                        }))
 
                 .authenticationProvider(authenticationProvider())
 

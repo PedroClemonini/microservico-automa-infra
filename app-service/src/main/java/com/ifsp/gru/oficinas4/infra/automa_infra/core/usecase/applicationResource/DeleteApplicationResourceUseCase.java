@@ -1,4 +1,5 @@
 package com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.applicationResource;
+import com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.security.AccessPolicy;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.ApplicationResource;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.applicationResources.ApplicationResourceRepositoryPort;
 import com.ifsp.gru.oficinas4.infra.automa_infra.exception.ResourceNotFoundException;
@@ -13,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class DeleteApplicationResourceUseCase {
 
     private final ApplicationResourceRepositoryPort repository;
+    private final AccessPolicy accessPolicy;
 
     @Transactional
     public void execute(Long id, Long requestingUserId) {
@@ -23,7 +25,7 @@ public class DeleteApplicationResourceUseCase {
 
         Long appOwnerId = appResource.getApplication().getCreatedById();
 
-        if (!appOwnerId.equals(requestingUserId)) {
+        if (!accessPolicy.canAccess(appOwnerId, requestingUserId)) {
             throw new ForbiddenException("Você não tem permissão para remover recursos desta aplicação.");
         }
 

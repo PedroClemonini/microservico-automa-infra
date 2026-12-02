@@ -1,4 +1,4 @@
-package com.ifsp.gru.oficinas4.infra.automa_infra.exception;
+package com.ifsp.gru.oficinas4.infra.microservices.auth_service.exception;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -68,6 +68,23 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(error);
     }
 
+    /**
+     * Regra de negócio violada (ex.: e-mail já cadastrado) -> 400 com a mensagem.
+     */
+    @ExceptionHandler(BusinessException.class)
+    public ResponseEntity<ErrorResponse> handleBusiness(
+            BusinessException ex,
+            WebRequest request
+    ) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                ex.getMessage(),
+                LocalDateTime.now(),
+                request.getDescription(false).replace("uri=", "")
+        );
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAccessDenied(
             AccessDeniedException ex,
@@ -132,6 +149,17 @@ public class GlobalExceptionHandler {
             Exception ex,
             WebRequest request
     ) {
+        // Erros do próprio Spring MVC (rota inexistente, método não suportado...) mantêm seu status
+        if (ex instanceof org.springframework.web.ErrorResponse springError) {
+            HttpStatus status = HttpStatus.valueOf(springError.getStatusCode().value());
+            return ResponseEntity.status(status).body(new ErrorResponse(
+                    status.value(),
+                    status.getReasonPhrase(),
+                    LocalDateTime.now(),
+                    request.getDescription(false).replace("uri=", "")
+            ));
+        }
+
         // Em produção, não exponha a mensagem original
         String message = "Erro interno do servidor. Tente novamente mais tarde.";
 

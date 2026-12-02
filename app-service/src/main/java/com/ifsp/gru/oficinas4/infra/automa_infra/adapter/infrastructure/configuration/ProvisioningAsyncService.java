@@ -4,7 +4,11 @@ import com.ifsp.gru.oficinas4.infra.automa_infra.adapter.web.application.mapper.
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.Application;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.ApplicationStatus;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.Deployment;
+import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.ApplicationResource;
+import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.Resource;
+import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.application.GuestAccessKeyPort;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.application.ApplicationRepositoryPort;
+import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.application.GuestConfigurationPort;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.application.ProvisioningJobPort;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.application.ProvisioningPort;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.applicationResources.ApplicationResourceRepositoryPort;
@@ -45,6 +49,8 @@ public class ProvisioningAsyncService implements ProvisioningJobPort {
     private final ApplicationRepositoryPort applicationRepository;
     private final DeploymentRepositoryPort deploymentRepository;
     private final ProvisioningPort provisioningPort;
+    private final GuestConfigurationPort guestConfigurationPort;
+    private final GuestAccessKeyPort guestAccessKeys;
     private final ApplicationWebMapper mapper;
 
     @Async
@@ -60,17 +66,49 @@ public class ProvisioningAsyncService implements ProvisioningJobPort {
         OperationLog opLog = new OperationLog(userId, applicationId, deploymentId);
         try {
             notifyProgress(userId, app.getId(), deploymentId, Deployment.OPERATION_DEPLOY, 10, ApplicationStatus.DEPLOYING, "Carregando configurações...");
-            List<List<String>> resourcesList = applicationResourceRepository.findCodeSnippetsByApplicationId(applicationId);
-
             notifyProgress(userId, app.getId(), deploymentId, Deployment.OPERATION_DEPLOY, 30, ApplicationStatus.DEPLOYING, "Provisionando infraestrutura...");
-            ProvisioningPort.ProvisioningResult result = provisioningPort.provision(app, resourcesList, opLog);
+            ProvisioningPort.ProvisioningResult result = provisioningPort.provision(app, opLog);
 
             app.setIpAddress(result.publicIp());
+            if (result.vmId() != null) {
+                app.setVmId(result.vmId());
+            }
             app.setLastDeployedAt(LocalDateTime.now());
             deployment.setIpAddress(result.publicIp());
             deployment.setStatus(Deployment.STATUS_SUCCEEDED);
 
-            if (result.publicIp() != null) {
+            if (result.vmCreated()) {
+                // VM nova (ou recriada): veio com o usuário de serviço do Ansible e sem nenhum recurso instalado
+                app.setManagementEnabled(true);
+                applicationResourceRepository.clearAppliedByApplicationId(applicationId);
+            }
+
+            if (app.isManageable()) {
+                // Um caminho só: o Terraform cuida do hardware e o Ansible de tudo dentro da VM (inclusive na criação)
+                notifyProgress(userId, app.getId(), deploymentId, Deployment.OPERATION_DEPLOY, 70, ApplicationStatus.DEPLOYING, "Configurando a VM e instalando os recursos (Ansible)...");
+                try {
+                    String failure = runGuestConfiguration(app, opLog);
+                    if (failure != null) {
+                        deployment.setStatus(Deployment.STATUS_FAILED);
+                        deployment.setErrorMessage("A VM está no ar, mas " + failure);
+                    }
+                } catch (Exception e) {
+                    log.error("Ansible falhou após o deploy da App ID {}: {}", applicationId, e.getMessage());
+                    deployment.setStatus(Deployment.STATUS_FAILED);
+                    deployment.setErrorMessage("A VM está no ar, mas a configuração dela falhou: " + e.getMessage());
+                }
+            } else if (Boolean.TRUE.equals(app.getManagementEnabled())) {
+                opLog.accept("Aviso: a VM não informou um IP, então o Ansible não pôde configurá-la. Os recursos continuam "
+                        + "pendentes: use \"Aplicar configuração\" quando ela tiver IP.");
+            } else if (app.getVmId() != null) {
+                opLog.accept("Aviso: esta VM foi criada antes do gerenciamento por Ansible. Hostname, usuário, chaves e recursos "
+                        + "novos não são aplicados nela; remova a infraestrutura e faça o deploy para recriá-la.");
+            }
+
+            if (Deployment.STATUS_FAILED.equals(deployment.getStatus())) {
+                app.setStatus(ApplicationStatus.DEPLOYED);
+                notifyProgress(userId, app.getId(), deploymentId, Deployment.OPERATION_DEPLOY, -1, ApplicationStatus.DEPLOYED, deployment.getErrorMessage());
+            } else if (result.publicIp() != null) {
                 app.setStatus(ApplicationStatus.DEPLOYED);
                 notifyProgress(userId, app.getId(), deploymentId, Deployment.OPERATION_DEPLOY, 100, ApplicationStatus.DEPLOYED, "Deploy concluído! IP: " + result.publicIp());
             } else {
@@ -105,6 +143,16 @@ public class ProvisioningAsyncService implements ProvisioningJobPort {
 
             app.setStatus(ApplicationStatus.DESTROYED);
             app.setIpAddress(null);
+            app.setVmId(null);
+            app.setManagementEnabled(null);
+            applicationResourceRepository.clearAppliedByApplicationId(applicationId);
+            try {
+                // A VM não existe mais: a chave dela também não precisa (a próxima VM ganha outra)
+                guestAccessKeys.delete(applicationId);
+            } catch (Exception e) {
+                log.warn("Não foi possível apagar a chave da App ID {} no ansible-service: {}", applicationId, e.getMessage());
+                opLog.accept("Aviso: a chave de gerenciamento desta VM não foi apagada no ansible-service (" + e.getMessage() + ").");
+            }
             deployment.setStatus(Deployment.STATUS_SUCCEEDED);
             notifyProgress(userId, app.getId(), deploymentId, Deployment.OPERATION_DESTROY, 100, ApplicationStatus.DESTROYED, "Infraestrutura removida.");
         } catch (Exception e) {
@@ -116,6 +164,87 @@ public class ProvisioningAsyncService implements ProvisioningJobPort {
         }
 
         finish(app, deployment, opLog, userId);
+    }
+
+    @Async
+    @Override
+    public void startConfigure(Long applicationId, Long deploymentId, Long userId) {
+        Application app = applicationRepository.findById(applicationId).orElse(null);
+        Deployment deployment = deploymentRepository.findById(deploymentId).orElse(null);
+        if (app == null || deployment == null) {
+            log.error("Configuração abortada: aplicação {} ou execução {} não encontrada.", applicationId, deploymentId);
+            return;
+        }
+
+        OperationLog opLog = new OperationLog(userId, applicationId, deploymentId);
+        try {
+            notifyProgress(userId, app.getId(), deploymentId, Deployment.OPERATION_CONFIGURE, 20, ApplicationStatus.CONFIGURING, "Aplicando configuração na VM (Ansible)...");
+            String failure = runGuestConfiguration(app, opLog);
+            deployment.setIpAddress(app.getIpAddress());
+            if (failure != null) {
+                deployment.setStatus(Deployment.STATUS_FAILED);
+                deployment.setErrorMessage("A configuração básica foi aplicada, mas " + failure);
+                notifyProgress(userId, app.getId(), deploymentId, Deployment.OPERATION_CONFIGURE, -1, ApplicationStatus.DEPLOYED, deployment.getErrorMessage());
+            } else {
+                deployment.setStatus(Deployment.STATUS_SUCCEEDED);
+                notifyProgress(userId, app.getId(), deploymentId, Deployment.OPERATION_CONFIGURE, 100, ApplicationStatus.DEPLOYED, "Configuração aplicada.");
+            }
+        } catch (Exception e) {
+            log.error("Erro ao configurar a App ID {}: {}", applicationId, e.getMessage(), e);
+            deployment.setStatus(Deployment.STATUS_FAILED);
+            deployment.setErrorMessage(e.getMessage());
+            notifyProgress(userId, app.getId(), deploymentId, Deployment.OPERATION_CONFIGURE, -1, ApplicationStatus.DEPLOYED, "Falha ao aplicar a configuração: " + e.getMessage());
+        }
+        // A VM continua de pé em qualquer caso
+        app.setStatus(ApplicationStatus.DEPLOYED);
+        finish(app, deployment, opLog, userId);
+    }
+
+    /**
+     * Roda o Ansible com os recursos pendentes (inclui os que falharam antes) e grava o resultado de cada um.
+     *
+     * @return null se tudo deu certo; senão a frase com os recursos que falharam
+     */
+    private String runGuestConfiguration(Application app, OperationLog opLog) {
+        List<ApplicationResource> pending = applicationResourceRepository.findByApplicationId(app.getId()).stream()
+                .filter(link -> link.getAppliedAt() == null)
+                .sorted(java.util.Comparator.comparing(ApplicationResource::getId))
+                .toList();
+        List<GuestConfigurationPort.ResourceStep> steps = new java.util.ArrayList<>();
+        List<Long> nothingToRun = new java.util.ArrayList<>();
+        for (ApplicationResource link : pending) {
+            Resource resource = link.getResources();
+            if (resource == null || !resource.hasWork()) {
+                nothingToRun.add(link.getId());
+            } else {
+                steps.add(new GuestConfigurationPort.ResourceStep(link.getId(), resource.getName(), resource.effectiveKind(),
+                        resource.getCodeSnippet(), resource.getAnsibleTasks()));
+            }
+        }
+
+        GuestConfigurationPort.Result result = guestConfigurationPort.configure(app, steps, opLog);
+
+        LocalDateTime now = LocalDateTime.now();
+        List<Long> applied = new java.util.ArrayList<>(nothingToRun);
+        for (GuestConfigurationPort.StepResult step : result.steps()) {
+            if (step.ok()) {
+                applied.add(step.step().linkId());
+            } else {
+                applicationResourceRepository.markFailed(step.step().linkId(), truncate(step.output()), now);
+            }
+        }
+        applicationResourceRepository.markApplied(applied, now);
+
+        List<GuestConfigurationPort.StepResult> failed = result.failed();
+        if (failed.isEmpty()) return null;
+        String names = failed.stream().map(s -> s.step().name()).collect(java.util.stream.Collectors.joining(", "));
+        return (failed.size() == 1 ? "o recurso " + names + " falhou" : "os recursos " + names + " falharam")
+                + ". Veja o erro na aba Recursos, corrija e use \"Aplicar configuração\" para tentar de novo.";
+    }
+
+    private static String truncate(String text) {
+        if (text == null) return null;
+        return text.length() <= 3900 ? text : "..." + text.substring(text.length() - 3900);
     }
 
     private void finish(Application app, Deployment deployment, OperationLog opLog, Long userId) {

@@ -24,4 +24,7 @@ public interface ResourceRepositoryPort {
     Page<Resource> findByResourceTypeIdAndCreatedById(Long typeId, Long createdById, Pageable pageable);
 
     Page<Resource> findByActiveAndCreatedById(Boolean active, Long createdById, Pageable pageable);
+
+    /** Catálogo inteiro com filtros opcionais (nulos são ignorados). */
+    Page<Resource> search(String name, Long typeId, Boolean active, Pageable pageable);
 }

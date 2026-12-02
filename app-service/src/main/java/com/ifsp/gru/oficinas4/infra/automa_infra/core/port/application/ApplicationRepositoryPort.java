@@ -42,5 +42,14 @@ public interface ApplicationRepositoryPort {
 
     List<Application> findAllByStatusIn(Collection<String> statuses);
 
+    /** Todas as aplicações de um usuário (cálculo do uso da cota). */
+    List<Application> listByOwner(Long userId);
+
+    /** Todas as aplicações (visão de cotas do administrador). */
+    List<Application> listAll();
+
+    /** Aplicação dona da VM (VMID gravado no deploy). */
+    Optional<Application> findByVmId(Integer vmId);
+
     Page<Application> findApplicationsNeedingAttention(LocalDateTime createdBefore, Pageable pageable);
 }

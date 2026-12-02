@@ -13,6 +13,9 @@ public class ResourceResponse {
     private String description;
     private String version;
     private List<String> codeSnippet;
+    /** SCRIPT ou ANSIBLE */
+    private String kind;
+    private String ansibleTasks;
     private Boolean active;
     private ResourceTypeResponse resourceType;
 
