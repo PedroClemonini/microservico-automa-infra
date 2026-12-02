@@ -48,6 +48,9 @@ export const applicationsApi = {
   destroy: (id: number) => request<Application>(`/api/applications/${id}/destroy`, { method: 'POST' }),
   /** Só Ansible: aplica hostname, usuário, chaves e recursos pendentes na VM existente */
   configure: (id: number) => request<Application>(`/api/applications/${id}/configure`, { method: 'POST' }),
+  /** Bilhete de uso único para o WebSocket /terminal/ws */
+  terminal: (id: number) =>
+    request<{ ticket: string; expiresIn: number; user: string; host: string }>(`/api/applications/${id}/terminal`, { method: 'POST' }),
   deployments: (id: number, page: number, size: number) =>
     request<Page<Deployment>>(`/api/applications/${id}/deployments`, { query: { page, size } }),
   deployment: (id: number, deploymentId: number) =>

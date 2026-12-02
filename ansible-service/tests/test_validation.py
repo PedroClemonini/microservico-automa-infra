@@ -85,5 +85,28 @@ class PlaybookIsUnsafe(unittest.TestCase):
             self.assertIn(msg, str(ctx.exception))
 
 
+class TerminalCa(unittest.TestCase):
+    CA = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl infra-flow-terminal-ca"
+
+    def job(self, **extra):
+        return {"applicationId": 1, "host": "10.10.200.5", "hostname": "h1", "user": {"name": "dev"}, **extra}
+
+    def test_ca_installed_when_sent(self):
+        text = generate(parse_job(self.job(trustedUserCaKeys=[self.CA])))
+        self.assertIn("TrustedUserCAKeys /etc/ssh/infra-flow-user-ca.pub", text)
+        self.assertIn("!unsafe", text.split("CA do terminal no navegador")[1].split("name:")[0])
+        self.assertIn("sshd -t", text)
+        self.assertIn("AuthorizedPrincipalsFile /etc/ssh/infra-flow-principals/%u", text)
+        self.assertIn('dest: !unsafe "/etc/ssh/infra-flow-principals/dev"', text)
+
+    def test_without_ca_nothing_changes(self):
+        self.assertNotIn("TrustedUserCAKeys", generate(parse_job(self.job())))
+
+    def test_invalid_ca_rejected(self):
+        for bad in (["lixo"], [self.CA + "\nAuthorizedKeysFile /tmp/x"], [self.CA] * 6):
+            with self.assertRaises(JobError):
+                parse_job(self.job(trustedUserCaKeys=bad))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -6,6 +6,7 @@ import tailwindcss from '@tailwindcss/vite';
 // Ajuste as URLs com AUTH_SERVICE_URL / APP_SERVICE_URL se os serviços rodarem em outras portas.
 const authService = process.env.AUTH_SERVICE_URL ?? 'http://localhost:8081';
 const appService = process.env.APP_SERVICE_URL ?? 'http://localhost:8082';
+const terminalService = process.env.TERMINAL_SERVICE_URL ?? 'http://localhost:8084';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
@@ -16,6 +17,7 @@ export default defineConfig({
       '/api/users': authService,
       '/api': appService,
       '/ws': { target: appService, ws: true },
+      '/terminal': { target: terminalService, ws: true },
     },
   },
 });
