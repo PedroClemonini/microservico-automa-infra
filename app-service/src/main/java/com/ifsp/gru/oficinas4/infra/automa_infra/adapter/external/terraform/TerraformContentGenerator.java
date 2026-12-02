@@ -38,6 +38,7 @@ public class TerraformContentGenerator {
 
     private final ProxmoxApiConfig proxmoxConfig;
     private final ProxmoxTemplatesConfig templatesConfig;
+    private final ProxmoxNetworkConfig networkConfig;
     private final GuestAccessKeyPort guestAccessKeys;
 
     /**
@@ -184,8 +185,7 @@ public class TerraformContentGenerator {
               }
 
               network_device {
-                bridge = "vmbr1"
-                vlan_id = 100
+                bridge = %s%s
               }
 
               disk {
@@ -220,7 +220,9 @@ public class TerraformContentGenerator {
               depends_on = [proxmox_virtual_environment_file.cloud_init_script]
 
               lifecycle {
-                ignore_changes = [initialization[0].user_data_file_id]
+                # network_device: mudar bridge/VLAN na configuração vale só para VMs novas; uma VM existente
+                # não troca de rede (e de IP) num redeploy
+                ignore_changes = [initialization[0].user_data_file_id, network_device]
               }
             }
 
@@ -247,6 +249,8 @@ public class TerraformContentGenerator {
                 templatesConfig.templateFor(application.getOperatingSystem()),
                 size.cpuCores(),
                 size.memoryMb(),
+                hclString(networkConfig.getBridge()),
+                networkConfig.getVlanId() > 0 ? "\n                vlan_id = " + networkConfig.getVlanId() : "",
                 size.diskGb()
         );
     }
