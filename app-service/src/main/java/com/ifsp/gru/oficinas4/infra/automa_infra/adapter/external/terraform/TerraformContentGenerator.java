@@ -82,7 +82,7 @@ public class TerraformContentGenerator {
         // aplicar mudanças depois da criação (hostname, usuário, chaves, novos recursos)
         Map<String, Object> service = new LinkedHashMap<>();
         service.put("name", GuestAccessKeyPort.SERVICE_USER);
-        service.put("gecos", "Automa Infra (gerenciamento)");
+        service.put("gecos", "Infra Flow (gerenciamento)");
         service.put("shell", "/bin/bash");
         service.put("sudo", "ALL=(ALL) NOPASSWD:ALL");
         service.put("lock_passwd", true);

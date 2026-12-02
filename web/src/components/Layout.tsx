@@ -3,7 +3,7 @@ import { Badge, Button, cn } from '@cloudflare/kumo';
 import { CubeIcon, DesktopTowerIcon, PuzzlePieceIcon, SignOutIcon, SquaresFourIcon, UserCircleIcon, UsersThreeIcon } from '@phosphor-icons/react';
 import { useAuth, useSession } from '../auth/AuthContext';
 import { useRealtime } from '../realtime/RealtimeContext';
-import { BrandMark } from './Brand';
+import { BrandLogo } from './Brand';
 
 const NAV = [
   { to: '/applications', label: 'Aplicações', Icon: CubeIcon },
@@ -23,9 +23,8 @@ export function Layout() {
   return (
     <div className="grid min-h-screen md:grid-cols-[248px_1fr]">
       <aside className="flex flex-wrap items-center gap-2 border-b border-kumo-line bg-kumo-base p-3 md:sticky md:top-0 md:h-screen md:flex-col md:flex-nowrap md:items-stretch md:border-r md:border-b-0 md:p-4">
-        <div className="flex items-center gap-2.5 px-2 font-semibold md:pb-5">
-          <BrandMark />
-          <span>Automa Infra</span>
+        <div className="flex items-center px-2 md:pb-5">
+          <BrandLogo className="h-8 w-auto" />
         </div>
         <nav className="flex flex-wrap gap-0.5 md:flex-col">
           {NAV.filter((item) => !item.adminOnly || session.isAdmin).map(({ to, label, Icon }) => (

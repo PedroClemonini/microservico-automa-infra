@@ -12,6 +12,9 @@ public interface UserRepositoryPort {
     void deleteById(Long id);
     Optional<User> findByEmail(String email);
 
+    /** E-mails antigos podem ter maiúsculas: a unicidade compara sem diferenciar. */
+    Optional<User> findByEmailIgnoreCase(String email);
+
     boolean existsByEmail(String email);
 
     List<User> findAll();

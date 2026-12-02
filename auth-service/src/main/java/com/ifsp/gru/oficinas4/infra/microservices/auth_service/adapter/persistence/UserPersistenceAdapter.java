@@ -41,6 +41,11 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
     }
 
     @Override
+    public Optional<User> findByEmailIgnoreCase(String email) {
+        return repository.findFirstByEmailIgnoreCase(email).map(mapper::toDomain);
+    }
+
+    @Override
     public boolean existsByEmail(String email) {
         return repository.existsByEmail(email);
     }

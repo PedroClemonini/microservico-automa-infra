@@ -13,6 +13,8 @@ import type {
   MyQuota,
   QuotaOverview,
   UserAccount,
+  UserInput,
+  UserUpdateResult,
   UserSettings,
   VmSize,
   VirtualMachine,
@@ -22,8 +24,6 @@ import type {
 export const authApi = {
   login: (email: string, password: string) =>
     request<AuthResponse>('/api/auth/login', { method: 'POST', body: { email, password } }),
-  register: (name: string, email: string, password: string) =>
-    request<AuthResponse>('/api/auth/register', { method: 'POST', body: { name, email, password } }),
 };
 
 export interface ApplicationFilters {
@@ -112,12 +112,21 @@ export const meApi = {
   updateSettings: (defaultSshPublicKeys: string) =>
     request<UserSettings>('/api/me/settings', { method: 'PUT', body: { defaultSshPublicKeys } }),
   quota: () => request<MyQuota>('/api/me/quota'),
+  /** auth-service: qualquer usuário troca a própria senha confirmando a atual */
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<void>('/api/users/me/password', { method: 'PUT', body: { currentPassword, newPassword } }),
 };
 
 /** Somente administradores. */
 export const adminApi = {
   /** Lista do auth-service (sem senha) */
   users: () => request<UserAccount[]>('/api/users'),
+  /** Cria a conta com senha inicial (não há cadastro público) */
+  createUser: (input: UserInput & { password: string }) =>
+    request<UserAccount>('/api/users', { method: 'POST', body: input }),
+  /** password ausente mantém a atual; na própria conta volta um token novo */
+  updateUser: (id: number, input: UserInput & { password?: string }) =>
+    request<UserUpdateResult>(`/api/users/${id}`, { method: 'PUT', body: input }),
   quotas: () => request<QuotaOverview>('/api/admin/quotas'),
   setQuota: (userId: number, limit: VmSize) =>
     request<VmSize>(`/api/admin/quotas/${userId}`, { method: 'PUT', body: limit }),

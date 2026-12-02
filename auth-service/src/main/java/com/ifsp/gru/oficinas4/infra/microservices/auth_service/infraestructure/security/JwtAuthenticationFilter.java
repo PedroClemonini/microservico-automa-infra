@@ -34,7 +34,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         final String userEmail;
 
         // --- CORREÇÃO DO 403 AQUI ---
-        // Se a requisição NÃO tiver token (ex: Login/Register),
+        // Se a requisição NÃO tiver token (ex: login),
         // ou o header estiver errado, NÓS DEVEMOS IGNORAR E DEIXAR PASSAR.
         // O SecurityConfig lá na frente vai decidir se essa rota pública pode entrar sem token.
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
