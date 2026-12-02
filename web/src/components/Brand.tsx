@@ -1,9 +1,9 @@
-export function BrandMark() {
-  return (
-    <span className="inline-grid size-8 place-items-center rounded-lg bg-kumo-brand text-white" aria-hidden>
-      <svg viewBox="0 0 24 24" width="18" height="18">
-        <path d="M5 17l7-11 7 11" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    </span>
-  );
+/** Símbolo da marca (o mesmo do ícone da aba, public/favicon.svg). */
+export function BrandMark({ className = 'size-8' }: { className?: string }) {
+  return <img src="/favicon.svg" alt="" aria-hidden className={className} />;
+}
+
+/** Logo completa: símbolo + "Infra Flow" (public/logo.png). */
+export function BrandLogo({ className = 'h-8 w-auto' }: { className?: string }) {
+  return <img src="/logo.png" alt="Infra Flow" className={className} />;
 }
