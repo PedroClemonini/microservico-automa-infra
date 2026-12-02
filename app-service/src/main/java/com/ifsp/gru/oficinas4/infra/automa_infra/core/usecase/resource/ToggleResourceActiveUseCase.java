@@ -3,6 +3,7 @@ package com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.resource;
 
 
 
+import com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.security.AccessPolicy;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.Resource;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.resources.ResourceRepositoryPort;
 import com.ifsp.gru.oficinas4.infra.automa_infra.exception.ResourceNotFoundException;
@@ -19,6 +20,7 @@ import java.time.LocalDateTime;
 public class ToggleResourceActiveUseCase {
 
     private final ResourceRepositoryPort resourceRepository;
+    private final AccessPolicy accessPolicy;
 
     @Transactional
 
@@ -28,9 +30,7 @@ public class ToggleResourceActiveUseCase {
         Resource resource = resourceRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Recurso não encontrado: " + id));
 
-        if (!requestingUserId.equals(resource.getCreatedById())) {
-            throw new ForbiddenException("Você não tem permissão para alterar o status deste recurso.");
-        }
+        accessPolicy.requireAdmin("ativar ou desativar recursos");
 
 
         boolean currentStatus = Boolean.TRUE.equals(resource.getActive());

@@ -46,6 +46,9 @@ services:
       SPRING_DATASOURCE_PASSWORD: password
       SERVER_PORT: 8081
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Defina JWT_SECRET_KEY no arquivo .env}
+      # Conta administradora criada na primeira subida (papel ADMIN no claim "role" do JWT)
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@email.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
     depends_on:
       - auth-db # Garante que o banco de dados suba primeiro
 
@@ -73,6 +76,11 @@ services:
       PROXMOX_SSH_PASSWORD: ${PROXMOX_SSH_PASSWORD:?Defina PROXMOX_SSH_PASSWORD no arquivo .env}
       PROXMOX_NODE_NAME: ${PROXMOX_NODE_NAME:-srv60}
       PROXMOX_NODE_ADDRESS: ${PROXMOX_NODE_ADDRESS:-10.8.0.7}
+      PROXMOX_TEMPLATE_UBUNTU: ${PROXMOX_TEMPLATE_UBUNTU:-9002}
+      PROXMOX_TEMPLATE_DEBIAN: ${PROXMOX_TEMPLATE_DEBIAN:-9001}
+      QUOTA_DEFAULT_CPU_CORES: ${QUOTA_DEFAULT_CPU_CORES:-8}
+      QUOTA_DEFAULT_MEMORY_MB: ${QUOTA_DEFAULT_MEMORY_MB:-16384}
+      QUOTA_DEFAULT_DISK_GB: ${QUOTA_DEFAULT_DISK_GB:-200}
       # Estado do Terraform em volume persistente (sem ele não dá para destruir as VMs depois)
       TERRAFORM_WORKDIR: /var/lib/automa-infra/terraform
     volumes:

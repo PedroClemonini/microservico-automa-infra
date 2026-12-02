@@ -31,5 +31,23 @@ public interface ApplicationResourceRepository extends JpaRepository<Application
     void deleteByApplicationId(Long applicationId);
     List<ApplicationResource> findByApplicationId(Long applicationId);
 
-    List<List<String>> findCodeSnippetsByApplicationId(Long applicationId);
+    @Transactional
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("update ApplicationResourceJpaEntity l set l.appliedAt = :appliedAt, l.lastError = null, l.failedAt = null where l.id in :ids")
+    int markApplied(@Param("ids") java.util.Collection<Long> ids, @Param("appliedAt") java.time.LocalDateTime appliedAt);
+
+    @Transactional
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("update ApplicationResourceJpaEntity l set l.appliedAt = null, l.lastError = :error, l.failedAt = :failedAt where l.id = :id")
+    int markFailed(@Param("id") Long id, @Param("error") String error, @Param("failedAt") java.time.LocalDateTime failedAt);
+
+    @Transactional
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("update ApplicationResourceJpaEntity l set l.appliedAt = null, l.lastError = null, l.failedAt = null where l.application.id = :applicationId")
+    int resetByApplicationId(@Param("applicationId") Long applicationId);
+
+    @Transactional
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("update ApplicationResourceJpaEntity l set l.appliedAt = null where l.resources.id = :resourceId and l.appliedAt is not null")
+    int markPendingByResourceId(@Param("resourceId") Long resourceId);
 }

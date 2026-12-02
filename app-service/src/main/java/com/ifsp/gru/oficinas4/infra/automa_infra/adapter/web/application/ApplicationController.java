@@ -32,6 +32,7 @@ public class ApplicationController {
     private final DeleteApplicationUseCase deleteUseCase;
     private final DeployApplicationUseCase deployUseCase;
     private final DestroyApplicationUseCase destroyUseCase;
+    private final ConfigureApplicationUseCase configureUseCase;
     private final ListDeploymentsUseCase listDeploymentsUseCase;
     private final GetDeploymentUseCase getDeploymentUseCase;
 
@@ -116,6 +117,19 @@ public class ApplicationController {
 
         Long userId = extractUserIdFromAuth(authentication);
         Application applicationInProcess = destroyUseCase.execute(id, userId);
+        return ResponseEntity
+                .status(HttpStatus.ACCEPTED)
+                .body(mapper.toResponse(applicationInProcess));
+    }
+
+    /** Aplica a configuração na VM existente com o Ansible, sem Terraform. Acompanhe pelo WebSocket. */
+    @PostMapping("/{id}/configure")
+    public ResponseEntity<ApplicationResponse> configure(
+            @PathVariable Long id,
+            Authentication authentication) {
+
+        Long userId = extractUserIdFromAuth(authentication);
+        Application applicationInProcess = configureUseCase.execute(id, userId);
         return ResponseEntity
                 .status(HttpStatus.ACCEPTED)
                 .body(mapper.toResponse(applicationInProcess));

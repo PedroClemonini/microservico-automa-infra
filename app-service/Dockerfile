@@ -19,6 +19,7 @@ FROM eclipse-temurin:21-jre-jammy
 WORKDIR /app
 
 
+# A configuração dentro das VMs (Ansible) fica no ansible-service, não aqui.
 RUN apt-get update && apt-get install -y wget unzip && rm -rf /var/lib/apt/lists/*
 
 

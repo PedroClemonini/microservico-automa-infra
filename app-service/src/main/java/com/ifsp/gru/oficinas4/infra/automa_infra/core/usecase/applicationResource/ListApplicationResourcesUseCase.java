@@ -1,5 +1,6 @@
 package com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.applicationResource;
 
+import com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.security.AccessPolicy;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.Application;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.application.ApplicationRepositoryPort;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.applicationResources.ApplicationResourceRepositoryPort;
@@ -20,6 +21,7 @@ public class ListApplicationResourcesUseCase {
 
     private final ApplicationResourceRepositoryPort resourceRepository;
     private final ApplicationRepositoryPort applicationRepository;
+    private final AccessPolicy accessPolicy;
 
     @Transactional(readOnly = true)
     public Page<ApplicationResource> execute(Long applicationId, Long requestingUserId, Pageable pageable) {
@@ -30,7 +32,7 @@ public class ListApplicationResourcesUseCase {
                     .orElseThrow(() -> new ResourceNotFoundException("Aplicação não encontrada: " + applicationId));
 
 
-            if (!requestingUserId.equals(app.getCreatedById())) {
+            if (!accessPolicy.canAccess(app.getCreatedById(), requestingUserId)) {
                 throw new ForbiddenException("Você não tem permissão para visualizar recursos desta aplicação.");
             }
 
@@ -43,6 +45,9 @@ public class ListApplicationResourcesUseCase {
         }
 
 
+        if (accessPolicy.isAdmin()) {
+            return resourceRepository.findAll(pageable);
+        }
         return resourceRepository.findByApplicationCreatedById(requestingUserId, pageable);
     }
 }

@@ -1,5 +1,6 @@
 package com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.application;
 
+import com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.security.AccessPolicy;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.Application;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.ApplicationStatus;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.Deployment;
@@ -20,11 +21,12 @@ import java.time.LocalDateTime;
 public class DestroyApplicationUseCase {
 
     private final ApplicationRepositoryPort applicationRepository;
+    private final AccessPolicy accessPolicy;
     private final DeploymentRepositoryPort deploymentRepository;
     private final ProvisioningJobPort provisioningJobPort;
 
     public Application execute(Long applicationId, Long userId) {
-        Application app = ApplicationAccess.findOwned(applicationRepository, applicationId, userId, "remover a infraestrutura de");
+        Application app = ApplicationAccess.findAccessible(applicationRepository, accessPolicy, applicationId, userId, "remover a infraestrutura de");
 
         if (ApplicationStatus.isBusy(app.getStatus())) {
             throw new BusinessException("Já existe uma operação em andamento para esta aplicação.");

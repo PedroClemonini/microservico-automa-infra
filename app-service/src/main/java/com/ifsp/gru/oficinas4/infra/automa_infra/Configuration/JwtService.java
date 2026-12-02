@@ -90,6 +90,14 @@ public class JwtService {
         });
     }
 
+    /** Papel do usuário (claim "role" emitido pelo auth-service). Tokens antigos sem o claim valem como USER. */
+    public String extractRole(String token) {
+        return extractClaim(token, claims -> {
+            Object role = claims.get("role");
+            return role == null ? "USER" : role.toString();
+        });
+    }
+
     private Key getSignInKey() {
         byte[] keyBytes = Decoders.BASE64.decode(secretKey);
         return Keys.hmacShaKeyFor(keyBytes);

@@ -18,4 +18,13 @@ public class ApplicationResource {
 
     private LocalDateTime addedAt = LocalDateTime.now();
 
+    /** Quando os comandos do recurso rodaram com sucesso na VM atual (pelo Ansible). Nulo = pendente ou falhou. */
+    private LocalDateTime appliedAt;
+
+    /** Saída da última tentativa que falhou (nulo = não falhou). Um recurso com falha continua pendente. */
+    private String lastError;
+
+    /** Quando foi a última tentativa que falhou. */
+    private LocalDateTime failedAt;
+
 }

@@ -1,4 +1,5 @@
 package com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.resource;
+import com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.security.AccessPolicy;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.Resource;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.resources.ResourceRepositoryPort;
 import com.ifsp.gru.oficinas4.infra.automa_infra.exception.ResourceNotFoundException;
@@ -13,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class GetResourceUseCase {
 
     private final ResourceRepositoryPort resourceRepository;
+    private final AccessPolicy accessPolicy;
 
     @Transactional(readOnly = true)
 
@@ -22,10 +24,9 @@ public class GetResourceUseCase {
         Resource resource = resourceRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Recurso não encontrado: " + id));
 
-        if (!requestingUserId.equals(resource.getCreatedById())) {
-
-
-            throw new ForbiddenException("Você não tem permissão para visualizar este recurso.");
+        // Catálogo compartilhado: qualquer usuário consulta; recurso inativo só o administrador vê
+        if (Boolean.FALSE.equals(resource.getActive()) && !accessPolicy.isAdmin()) {
+            throw new ResourceNotFoundException("Recurso não encontrado: " + id);
         }
 
         return resource;

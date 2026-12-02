@@ -23,5 +23,12 @@ public class ResourceRequest {
 
     private List<String> codeSnippet;
 
+    /** SCRIPT (padrão, usa codeSnippet) ou ANSIBLE (usa ansibleTasks). */
+    @jakarta.validation.constraints.Pattern(regexp = "(?i)SCRIPT|ANSIBLE", message = "Tipo deve ser SCRIPT ou ANSIBLE")
+    private String kind;
+
+    @Size(max = 65536, message = "Tarefas Ansible com no máximo 64 KB")
+    private String ansibleTasks;
+
     private Boolean active;
 }

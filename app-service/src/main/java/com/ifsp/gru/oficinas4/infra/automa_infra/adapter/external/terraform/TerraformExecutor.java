@@ -1,19 +1,16 @@
 package com.ifsp.gru.oficinas4.infra.automa_infra.adapter.external.terraform;
 
+import com.ifsp.gru.oficinas4.infra.automa_infra.adapter.external.process.CommandRunner;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 /**
@@ -48,53 +45,10 @@ public class TerraformExecutor {
         return String.join(System.lineSeparator(), lines);
     }
 
-    /**
-     * Roda o comando entregando cada linha de saída (stdout + stderr) ao {@code output} em tempo real.
-     */
     private void run(List<String> command, File workDir, Map<String, String> env, Consumer<String> output)
             throws IOException, InterruptedException {
-        String commandString = String.join(" ", command);
-        log.info("Executando: {} em {}", commandString, workDir.getAbsolutePath());
-
-        ProcessBuilder pb = new ProcessBuilder(command);
-        pb.directory(workDir);
-        pb.redirectErrorStream(true);
-        pb.environment().put("TF_IN_AUTOMATION", "1");
-        pb.environment().putAll(env);
-
-        Process process = pb.start();
-
-        // Vigia: mata o processo se passar do tempo limite (a leitura abaixo bloqueia até o fim)
-        AtomicBoolean timedOut = new AtomicBoolean(false);
-        Thread watchdog = Thread.ofVirtual().start(() -> {
-            try {
-                if (!process.waitFor(timeoutMinutes, TimeUnit.MINUTES)) {
-                    timedOut.set(true);
-                    process.destroyForcibly();
-                }
-            } catch (InterruptedException ignored) {
-                Thread.currentThread().interrupt();
-            }
-        });
-
-        try (BufferedReader reader = new BufferedReader(
-                new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                output.accept(line);
-            }
-        } finally {
-            process.waitFor();
-            watchdog.interrupt();
-        }
-
-        if (timedOut.get()) {
-            throw new IllegalStateException("Tempo limite excedido (" + timeoutMinutes + " min): " + commandString);
-        }
-
-        int exitCode = process.exitValue();
-        if (exitCode != 0) {
-            throw new IllegalStateException("Comando falhou: " + commandString + " (código de saída " + exitCode + ")");
-        }
+        Map<String, String> fullEnv = new HashMap<>(env);
+        fullEnv.put("TF_IN_AUTOMATION", "1");
+        CommandRunner.run(command, workDir, fullEnv, output, timeoutMinutes);
     }
 }

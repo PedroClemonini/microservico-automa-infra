@@ -1,5 +1,6 @@
 package com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.resourceType;
 
+import com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.security.AccessPolicy;
 import com.ifsp.gru.oficinas4.infra.automa_infra.adapter.external.auth.AuthServiceClient;
 import com.ifsp.gru.oficinas4.infra.automa_infra.adapter.external.auth.dto.UserPublicData;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.ResourceType;
@@ -18,13 +19,15 @@ import java.time.LocalDateTime;
 public class CreateResourceTypeUseCase {
 
     private final ResourceTypeRepositoryPort repository;
+    private final AccessPolicy accessPolicy;
 
 
     @Transactional
 
     public ResourceType execute(ResourceType incomingRequest, Long userId, String userName, String userEmail) {
 
-        if (repository.existsByNameIgnoreCaseAndCreatedById(incomingRequest.getName(), userId)) {
+        accessPolicy.requireAdmin("criar tipos de recurso");
+        if (repository.existsByNameIgnoreCase(incomingRequest.getName())) {
             throw new DuplicateResourceException("Já existe um Tipo de Recurso com este nome.");
         }
 

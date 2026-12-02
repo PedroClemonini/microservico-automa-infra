@@ -34,11 +34,14 @@ public class InterruptedOperationsRecovery {
         LocalDateTime now = LocalDateTime.now();
 
         List<Application> stuck = applicationRepository.findAllByStatusIn(
-                List.of(ApplicationStatus.DEPLOYING, ApplicationStatus.DESTROYING));
+                List.of(ApplicationStatus.DEPLOYING, ApplicationStatus.DESTROYING, ApplicationStatus.CONFIGURING));
         for (Application app : stuck) {
-            app.setStatus(ApplicationStatus.DEPLOYING.equals(app.getStatus())
-                    ? ApplicationStatus.DEPLOY_FAILED
-                    : ApplicationStatus.DESTROY_FAILED);
+            app.setStatus(switch (app.getStatus()) {
+                case ApplicationStatus.DEPLOYING -> ApplicationStatus.DEPLOY_FAILED;
+                // Configuração interrompida: a VM continua existindo
+                case ApplicationStatus.CONFIGURING -> ApplicationStatus.DEPLOYED;
+                default -> ApplicationStatus.DESTROY_FAILED;
+            });
             app.setUpdatedAt(now);
             applicationRepository.save(app);
         }

@@ -24,6 +24,9 @@ public class ApplicationResourceMapper {
 
         entity.setId(domain.getId());
         entity.setAddedAt(domain.getAddedAt());
+        entity.setAppliedAt(domain.getAppliedAt());
+        entity.setLastError(domain.getLastError());
+        entity.setFailedAt(domain.getFailedAt());
 
 
         if (domain.getApplication() != null) {
@@ -48,6 +51,9 @@ public class ApplicationResourceMapper {
 
         domain.setId(entity.getId());
         domain.setAddedAt(entity.getAddedAt());
+        domain.setAppliedAt(entity.getAppliedAt());
+        domain.setLastError(entity.getLastError());
+        domain.setFailedAt(entity.getFailedAt());
 
 
         if (entity.getApplication() != null) {

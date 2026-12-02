@@ -12,10 +12,14 @@ public interface ProvisioningPort {
      *
      * @param logSink recebe cada linha de saída da ferramenta, já sem segredos
      */
-    ProvisioningResult provision(Application application, List<List<String>> resourceSnippets, Consumer<String> logSink);
+    ProvisioningResult provision(Application application, Consumer<String> logSink);
 
     /** Remove toda a infraestrutura criada para a aplicação. */
     void deprovision(Application application, Consumer<String> logSink);
 
-    record ProvisioningResult(String publicIp) {}
+    /**
+     * @param vmId      VMID no Proxmox (null se não foi possível ler o output)
+     * @param vmCreated a VM foi criada nesta execução (o Ansible instala todos os recursos em seguida); false = VM existente atualizada
+     */
+    record ProvisioningResult(String publicIp, Integer vmId, boolean vmCreated) {}
 }

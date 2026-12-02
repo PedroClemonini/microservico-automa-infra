@@ -30,4 +30,13 @@ public class ApplicationResourceJpaEntity {
     @Column(name = "added_at")
     private LocalDateTime addedAt = LocalDateTime.now();
 
+    @Column(name = "applied_at")
+    private LocalDateTime appliedAt;
+
+    @Column(name = "last_error", length = 4000)
+    private String lastError;
+
+    @Column(name = "failed_at")
+    private LocalDateTime failedAt;
+
 }

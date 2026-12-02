@@ -1,5 +1,6 @@
 package com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.application;
 
+import com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.security.AccessPolicy;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.application.ApplicationRepositoryPort;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.Application;
 import com.ifsp.gru.oficinas4.infra.automa_infra.exception.ResourceNotFoundException;
@@ -15,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class GetApplicationUseCase {
 
     private final ApplicationRepositoryPort applicationRepository;
+    private final AccessPolicy accessPolicy;
 
     @Transactional(readOnly = true)
     public Application execute(Long applicationId, Long requestingUserId) {
@@ -22,9 +24,7 @@ public class GetApplicationUseCase {
         Application app = applicationRepository.findById(applicationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Application não encontrada: " + applicationId));
 
-        if (!requestingUserId.equals(app.getCreatedById())) {
-            throw new ForbiddenException("Você não tem permissão para visualizar esta aplicação.");
-        }
+        accessPolicy.requireAccess(app.getCreatedById(), requestingUserId, "Você não tem permissão para visualizar esta aplicação.");
 
         return app;
     }

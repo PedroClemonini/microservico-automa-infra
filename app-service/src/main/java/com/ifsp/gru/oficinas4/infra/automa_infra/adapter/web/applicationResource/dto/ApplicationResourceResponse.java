@@ -11,6 +11,11 @@ import java.time.LocalDateTime;
 public class ApplicationResourceResponse {
     private Long id;
     private LocalDateTime addedAt;
+    /** Nulo = ainda não aplicado na VM atual. */
+    private LocalDateTime appliedAt;
+    /** Saída da última tentativa com falha (o recurso segue pendente). */
+    private String lastError;
+    private LocalDateTime failedAt;
 
 
     private ApplicationResponse application;

@@ -3,6 +3,7 @@ package com.ifsp.gru.oficinas4.infra.microservices.auth_service.adapter.web.cont
 import com.ifsp.gru.oficinas4.infra.microservices.auth_service.adapter.web.dto.UserLoginRequest;
 import com.ifsp.gru.oficinas4.infra.microservices.auth_service.adapter.web.dto.UserRegisterRequest;
 import com.ifsp.gru.oficinas4.infra.microservices.auth_service.adapter.web.mapper.UserWebMapper;
+import com.ifsp.gru.oficinas4.infra.microservices.auth_service.core.domain.Roles;
 import com.ifsp.gru.oficinas4.infra.microservices.auth_service.core.domain.User;
 import com.ifsp.gru.oficinas4.infra.microservices.auth_service.core.usecases.FindUserByEmailUseCase;
 import com.ifsp.gru.oficinas4.infra.microservices.auth_service.core.usecases.RegisterUserUseCase;
@@ -47,6 +48,7 @@ public class AuthController {
         Map<String, Object> extraClaims = new HashMap<>();
         extraClaims.put("id", registeredUser.getId());
         extraClaims.put("name", registeredUser.getName());
+        extraClaims.put(Roles.CLAIM, registeredUser.getRole());
 
         // 2. Gera o token PASSANDO O MAPA
         final String jwt = jwtService.generateToken(extraClaims, userDetails);
@@ -79,6 +81,8 @@ public class AuthController {
         Map<String, Object> extraClaims = new HashMap<>();
         extraClaims.put("id", userDomain.getId());
         extraClaims.put("name", userDomain.getName());
+        // Papel lido do banco a cada login: é o que o app-service usa para autorizar
+        extraClaims.put(Roles.CLAIM, userDomain.getRole());
 
         final String jwt = jwtService.generateToken(extraClaims, userDetails);
 

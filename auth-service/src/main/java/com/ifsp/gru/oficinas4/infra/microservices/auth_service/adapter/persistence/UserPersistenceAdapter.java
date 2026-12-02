@@ -8,6 +8,7 @@ import com.ifsp.gru.oficinas4.infra.microservices.auth_service.core.port.UserRep
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.Optional;
 
 @Component
@@ -42,5 +43,10 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
     @Override
     public boolean existsByEmail(String email) {
         return repository.existsByEmail(email);
+    }
+
+    @Override
+    public List<User> findAll() {
+        return repository.findAll().stream().map(mapper::toDomain).toList();
     }
 }

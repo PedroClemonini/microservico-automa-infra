@@ -17,6 +17,7 @@ public class ListResourceTypeUseCase {
     @Transactional(readOnly = true)
     public Page<ResourceType> execute(Pageable pageable, Long requestingUserId) {
 
-        return repository.findByCreatedById(requestingUserId, pageable);
+        // Catálogo compartilhado entre todos os usuários
+        return repository.findAll(pageable);
     }
 }

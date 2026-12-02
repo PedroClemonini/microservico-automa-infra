@@ -8,6 +8,7 @@ import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.resources.ResourceRep
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Component;
 
 import java.util.Optional;
@@ -69,5 +70,21 @@ public class ResourcePersistenceAdapter implements ResourceRepositoryPort {
     public Page<Resource> findByActiveAndCreatedById(Boolean active, Long createdById, Pageable pageable) {
         return repository.findByActiveAndCreatedById(active, createdById, pageable)
                 .map(mapper::toDomain);
+    }
+
+    @Override
+    public Page<Resource> search(String name, Long typeId, Boolean active, Pageable pageable) {
+        Specification<ResourceJpaEntity> spec = (root, query, cb) -> cb.conjunction();
+        if (name != null && !name.isBlank()) {
+            String pattern = "%" + name.trim().toLowerCase() + "%";
+            spec = spec.and((root, query, cb) -> cb.like(cb.lower(root.get("name")), pattern));
+        }
+        if (typeId != null) {
+            spec = spec.and((root, query, cb) -> cb.equal(root.get("resourceType").get("id"), typeId));
+        }
+        if (active != null) {
+            spec = spec.and((root, query, cb) -> cb.equal(root.get("active"), active));
+        }
+        return repository.findAll(spec, pageable).map(mapper::toDomain);
     }
 }

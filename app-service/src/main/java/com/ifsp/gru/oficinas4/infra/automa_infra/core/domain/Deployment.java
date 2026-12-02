@@ -19,6 +19,8 @@ public class Deployment {
 
     public static final String OPERATION_DEPLOY = "DEPLOY";
     public static final String OPERATION_DESTROY = "DESTROY";
+    /** Só Ansible: aplica hostname, usuário, chaves e recursos pendentes na VM existente. */
+    public static final String OPERATION_CONFIGURE = "CONFIGURE";
 
     public static final String STATUS_RUNNING = "RUNNING";
     public static final String STATUS_SUCCEEDED = "SUCCEEDED";
