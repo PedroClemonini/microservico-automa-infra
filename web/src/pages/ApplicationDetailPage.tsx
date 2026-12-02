@@ -15,11 +15,13 @@ import { OverviewTab } from './application/OverviewTab';
 import { ResourcesTab } from './application/ResourcesTab';
 import { HistoryTab } from './application/HistoryTab';
 import { SettingsTab } from './application/SettingsTab';
+import { TerminalTab } from './application/TerminalTab';
 
 const TABS = [
   { value: 'overview', label: 'Visão geral' },
   { value: 'resources', label: 'Recursos' },
   { value: 'history', label: 'Histórico' },
+  { value: 'terminal', label: 'Terminal' },
   { value: 'settings', label: 'Configurações' },
 ] as const;
 export type TabId = (typeof TABS)[number]['value'];
@@ -151,6 +153,7 @@ export function ApplicationDetailPage() {
       {tab === 'resources' && <ResourcesTab app={app} />}
       {tab === 'history' && <HistoryTab app={app} />}
       {tab === 'settings' && <SettingsTab app={app} />}
+      {tab === 'terminal' && <TerminalTab app={app} />}
 
       <ConfirmDialog
         open={confirmDestroy}

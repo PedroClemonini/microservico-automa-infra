@@ -7,6 +7,7 @@ import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.Hostnames;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.SshPublicKeys;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.application.GuestAccessKeyPort;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.application.GuestConfigurationPort;
+import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.application.TerminalAccessPort;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.port.resources.AnsibleTaskValidatorPort;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -41,12 +42,14 @@ public class AnsibleServiceClient implements GuestConfigurationPort, GuestAccess
     private final String baseUrl;
     private final String token;
     private final long timeoutMinutes;
+    private final TerminalAccessPort terminal;
 
-    public AnsibleServiceClient(ObjectMapper objectMapper,
+    public AnsibleServiceClient(ObjectMapper objectMapper, TerminalAccessPort terminal,
                                 @Value("${ansible.service-url}") String baseUrl,
                                 @Value("${ansible.service-token:}") String token,
                                 @Value("${ansible.timeout-minutes:30}") long timeoutMinutes) {
         this.objectMapper = objectMapper;
+        this.terminal = terminal;
         this.baseUrl = baseUrl.replaceAll("/+$", "");
         this.token = token;
         this.timeoutMinutes = timeoutMinutes;
@@ -106,6 +109,8 @@ public class AnsibleServiceClient implements GuestConfigurationPort, GuestAccess
         body.put("user", user);
         body.put("resources", resources);
         body.put("timeoutMinutes", timeoutMinutes);
+        // A VM passa a aceitar o terminal no navegador (certificados de curta duração da CA do terminal-service)
+        body.put("trustedUserCaKeys", terminal.caPublicKey().map(List::of).orElse(List.of()));
 
         Map<Long, ResourceStep> byId = new HashMap<>();
         pendingResources.forEach(s -> byId.put(s.linkId(), s));

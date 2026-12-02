@@ -19,6 +19,13 @@ SERVICE_USER = "automa"
 KEYS_FILE = "files/authorized_keys"
 PASSWORD_FILE = "files/chpasswd"
 REMOTE_PASSWORD_FILE = "/root/.automa-chpasswd"
+# CA do terminal no navegador (terminal-service): o sshd aceita os certificados de curta duração que ela assina
+USER_CA_FILE = "/etc/ssh/infra-flow-user-ca.pub"
+SSHD_DROPIN = "/etc/ssh/sshd_config.d/60-infra-flow-terminal.conf"
+# Um arquivo por usuário (%u): o certificado só vale para quem tem arquivo, ou seja, só para o usuário da aplicação.
+# Sem isto um certificado com principal "root" entraria como root (PermitRootLogin prohibit-password aceita).
+PRINCIPALS_DIR = "/etc/ssh/infra-flow-principals"
+MAX_CA_KEYS = 5
 MAX_RESOURCES = 100
 MAX_COMMANDS = 200
 
@@ -46,6 +53,7 @@ class JobSpec:
     authorized_keys: list[str]
     resources: list[ResourceSpec]
     timeout_minutes: int
+    trusted_user_ca_keys: list[str] = field(default_factory=list)
 
 
 # --- !unsafe ----------------------------------------------------------------------------------------------------
@@ -139,11 +147,15 @@ def parse_job(body: dict) -> JobSpec:
         else:
             raise JobError(f"recurso {rname}: tipo {kind} desconhecido.")
 
+    ca_keys = [str(k).strip() for k in (body.get("trustedUserCaKeys") or []) if str(k).strip()]
+    if len(ca_keys) > MAX_CA_KEYS or not all(SSH_KEY.match(k) for k in ca_keys):
+        raise JobError("chaves da CA do terminal inválidas.")
+
     try:
         timeout = int(body.get("timeoutMinutes") or 30)
     except (TypeError, ValueError):
         timeout = 30
-    return JobSpec(app_id, str(ip), hostname, name, password, keys, resources, max(1, min(timeout, 120)))
+    return JobSpec(app_id, str(ip), hostname, name, password, keys, resources, max(1, min(timeout, 120)), ca_keys)
 
 
 # --- Arquivos da execução -----------------------------------------------------------------------------------------
@@ -240,6 +252,35 @@ def generate(spec: JobSpec) -> str:
         {"name": "Chaves SSH autorizadas", "ansible.builtin.copy": unsafe({
             "src": KEYS_FILE, "dest": f"{home}/.ssh/authorized_keys", "owner": user, "group": user, "mode": "0600"})},
     ]
+    if spec.trusted_user_ca_keys:
+        # Terminal no navegador: o sshd passa a aceitar certificados da CA do terminal-service. O certificado só vale
+        # para o usuário da aplicação (principal) e por poucos minutos; sem a CA, nada muda no acesso por chave.
+        tasks += [
+            {"name": "CA do terminal no navegador", "ansible.builtin.copy": {
+                "dest": USER_CA_FILE, "mode": "0644", "owner": "root", "group": "root",
+                "content": unsafe("".join(k + "\n" for k in spec.trusted_user_ca_keys))}, "register": "terminal_ca"},
+            {"name": "sshd lê /etc/ssh/sshd_config.d", "ansible.builtin.lineinfile": {
+                "path": "/etc/ssh/sshd_config", "line": "Include /etc/ssh/sshd_config.d/*.conf", "insertbefore": "BOF"},
+             "register": "terminal_include"},
+            {"name": "Pasta dos usuários aceitos pelo terminal", "ansible.builtin.file": {
+                "path": PRINCIPALS_DIR, "state": "directory", "mode": "0755", "owner": "root", "group": "root"}},
+            {"name": unsafe(f"Terminal só entra como {user}"), "ansible.builtin.copy": unsafe({
+                "dest": f"{PRINCIPALS_DIR}/{user}", "content": f"{user}\n", "mode": "0644", "owner": "root", "group": "root"})},
+            {"name": "Procurar usuários antigos do terminal", "ansible.builtin.find": unsafe({
+                "paths": PRINCIPALS_DIR, "excludes": [user]}), "register": "terminal_stale"},
+            {"name": "Remover usuários antigos do terminal", "ansible.builtin.file": {"path": "{{ item.path }}", "state": "absent"},
+             "loop": "{{ terminal_stale.files }}", "loop_control": {"label": "{{ item.path }}"}},
+            {"name": "sshd confia na CA do terminal", "ansible.builtin.copy": {
+                "dest": SSHD_DROPIN, "mode": "0644", "owner": "root", "group": "root",
+                "content": "# Infra Flow: terminal no navegador (certificados de curta duração)\n"
+                           f"TrustedUserCAKeys {USER_CA_FILE}\n"
+                           f"AuthorizedPrincipalsFile {PRINCIPALS_DIR}/%u\n"},
+             "register": "terminal_dropin"},
+            {"name": "Validar e recarregar o sshd", "ansible.builtin.shell":
+                # Com ativação por socket (Ubuntu 24.04) o ssh.service pode estar parado: cada conexão já lê a config
+                "sshd -t && if systemctl is-active --quiet ssh; then systemctl reload ssh; fi",
+             "when": "terminal_ca.changed or terminal_include.changed or terminal_dropin.changed"},
+        ]
 
     # Cada recurso num bloco: para no primeiro erro dele, o rescue segura a falha e os próximos continuam.
     # O callback automa_events identifica o recurso pela variável automa_resource do bloco.

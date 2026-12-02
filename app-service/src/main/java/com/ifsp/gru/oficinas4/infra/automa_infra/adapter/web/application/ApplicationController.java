@@ -6,6 +6,7 @@ import com.ifsp.gru.oficinas4.infra.automa_infra.adapter.web.application.dto.App
 import com.ifsp.gru.oficinas4.infra.automa_infra.adapter.web.application.mapper.ApplicationWebMapper;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.Application;
 import com.ifsp.gru.oficinas4.infra.automa_infra.adapter.web.application.dto.DeploymentResponse;
+import com.ifsp.gru.oficinas4.infra.automa_infra.adapter.web.application.dto.TerminalTicketResponse;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.domain.Deployment;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.application.*;
 import com.ifsp.gru.oficinas4.infra.automa_infra.core.usecase.deployment.GetDeploymentUseCase;
@@ -33,6 +34,7 @@ public class ApplicationController {
     private final DeployApplicationUseCase deployUseCase;
     private final DestroyApplicationUseCase destroyUseCase;
     private final ConfigureApplicationUseCase configureUseCase;
+    private final OpenTerminalUseCase openTerminalUseCase;
     private final ListDeploymentsUseCase listDeploymentsUseCase;
     private final GetDeploymentUseCase getDeploymentUseCase;
 
@@ -133,6 +135,21 @@ public class ApplicationController {
         return ResponseEntity
                 .status(HttpStatus.ACCEPTED)
                 .body(mapper.toResponse(applicationInProcess));
+    }
+
+    /** Terminal no navegador: devolve o bilhete de uso único para abrir o WebSocket /terminal/ws. */
+    @PostMapping("/{id}/terminal")
+    public ResponseEntity<TerminalTicketResponse> terminal(
+            @PathVariable Long id,
+            @RequestHeader("Authorization") String authHeader,
+            Authentication authentication) {
+
+        Long userId = extractUserIdFromAuth(authentication);
+        String actor = jwtService.extractUsername(authHeader.substring(7));
+        var ticket = openTerminalUseCase.execute(id, userId, actor);
+        Application app = getUseCase.execute(id, userId);
+        return ResponseEntity.ok(new TerminalTicketResponse(ticket.ticket(), ticket.expiresInSeconds(),
+                app.getSshUser(), app.getIpAddress()));
     }
 
     /** Histórico de deploys/destroys da aplicação (sem o log). */

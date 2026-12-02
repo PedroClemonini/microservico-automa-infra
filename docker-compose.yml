@@ -86,15 +86,20 @@ services:
       # Configuração dentro das VMs: microserviço separado (rede interna "ansible")
       ANSIBLE_SERVICE_URL: http://ansible-service:8083
       ANSIBLE_SERVICE_TOKEN: ${ANSIBLE_SERVICE_TOKEN:?Defina ANSIBLE_SERVICE_TOKEN no arquivo .env}
+      # Terminal no navegador (bilhetes de uso único e CA que o Ansible instala nas VMs)
+      TERMINAL_SERVICE_URL: http://terminal-service:8084
+      TERMINAL_SERVICE_TOKEN: ${TERMINAL_SERVICE_TOKEN:?Defina TERMINAL_SERVICE_TOKEN no arquivo .env}
     volumes:
       - terraform_state:/var/lib/automa-infra/terraform
     networks:
       - default
       - ansible
+      - terminal
     depends_on:
       - app-db
       - auth-service # Garante que o Auth Service esteja rodando para chamadas HTTP
       - ansible-service
+      - terminal-service
 
   # Roda os playbooks nas VMs. Só fala com o app-service (rede "ansible"): não enxerga os bancos nem o
   # auth-service, não tem os segredos deles e não é exposto pelo gateway. Precisa de rota até as VMs (VLAN 200, 10.10.200.0/24).
@@ -112,6 +117,23 @@ services:
     networks:
       - ansible
 
+  # Terminal das VMs no navegador: WebSocket (pelo nginx, só /terminal/ws) -> SSH na VM com certificado de poucos
+  # minutos, só para o usuário da aplicação. Rede "terminal": fala com o app-service e o nginx, não enxerga os bancos.
+  # Precisa de rota até as VMs, como o ansible-service.
+  terminal-service:
+    build:
+      context: ./terminal-service
+      dockerfile: Dockerfile
+    container_name: terminal_service
+    environment:
+      TERMINAL_SERVICE_TOKEN: ${TERMINAL_SERVICE_TOKEN:?Defina TERMINAL_SERVICE_TOKEN no arquivo .env}
+      ALLOWED_TARGET_NETWORKS: ${ALLOWED_TARGET_NETWORKS:-10.10.200.0/24}
+    volumes:
+      # Chave da CA do terminal (FAÇA BACKUP; se perder, rode "Aplicar configuração" nas VMs para confiarem na nova)
+      - terminal_ca:/var/lib/terminal-service
+    networks:
+      - terminal
+
   # ----------------------------------------------------
   # 3. API Gateway (NGINX - Proxy Reverso Simples)
   # ----------------------------------------------------
@@ -126,16 +148,22 @@ services:
     volumes:
       # Mapeia um arquivo de configuração Nginx local
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+    networks:
+      - default
+      - terminal
     depends_on:
       - auth-service
       - app-service
+      - terminal-service
 
 volumes:
   auth_data:
   app_data:
   terraform_state:
   ansible_keys:
+  terminal_ca:
 
 networks:
   default:
   ansible:
+  terminal:
