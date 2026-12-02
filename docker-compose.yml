@@ -83,11 +83,34 @@ services:
       QUOTA_DEFAULT_DISK_GB: ${QUOTA_DEFAULT_DISK_GB:-200}
       # Estado do Terraform em volume persistente (sem ele não dá para destruir as VMs depois)
       TERRAFORM_WORKDIR: /var/lib/automa-infra/terraform
+      # Configuração dentro das VMs: microserviço separado (rede interna "ansible")
+      ANSIBLE_SERVICE_URL: http://ansible-service:8083
+      ANSIBLE_SERVICE_TOKEN: ${ANSIBLE_SERVICE_TOKEN:?Defina ANSIBLE_SERVICE_TOKEN no arquivo .env}
     volumes:
       - terraform_state:/var/lib/automa-infra/terraform
+    networks:
+      - default
+      - ansible
     depends_on:
       - app-db
       - auth-service # Garante que o Auth Service esteja rodando para chamadas HTTP
+      - ansible-service
+
+  # Roda os playbooks nas VMs. Só fala com o app-service (rede "ansible"): não enxerga os bancos nem o
+  # auth-service, não tem os segredos deles e não é exposto pelo gateway. Precisa de rota até as VMs (VLAN 100).
+  ansible-service:
+    build:
+      context: ./ansible-service
+      dockerfile: Dockerfile
+    container_name: ansible_service
+    environment:
+      ANSIBLE_SERVICE_TOKEN: ${ANSIBLE_SERVICE_TOKEN:?Defina ANSIBLE_SERVICE_TOKEN no arquivo .env}
+      ALLOWED_TARGET_NETWORKS: ${ALLOWED_TARGET_NETWORKS:-10.10.100.0/24}
+    volumes:
+      # Chaves SSH de cada VM (FAÇA BACKUP)
+      - ansible_keys:/var/lib/ansible-service
+    networks:
+      - ansible
 
   # ----------------------------------------------------
   # 3. API Gateway (NGINX - Proxy Reverso Simples)
@@ -109,3 +132,8 @@ volumes:
   auth_data:
   app_data:
   terraform_state:
+  ansible_keys:
+
+networks:
+  default:
+  ansible:
