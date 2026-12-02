@@ -49,6 +49,7 @@ const DEFAULT_MESSAGES: Record<number, string> = {
   403: 'Você não tem permissão para esta ação.',
   404: 'Registro não encontrado.',
   409: 'Já existe um registro com esses dados.',
+  429: 'Muitas tentativas. Aguarde um minuto e tente de novo.',
 };
 
 interface ErrorBody {

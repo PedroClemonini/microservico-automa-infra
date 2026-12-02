@@ -18,7 +18,9 @@ public class CustomUserDetailsService implements UserDetailsService {
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
 
 
+        // Exato primeiro (sub do JWT); no login, o e-mail digitado pode vir com maiúsculas ou espaços
         return userRepositoryPort.findByEmail(email)
+                .or(() -> email == null ? java.util.Optional.empty() : userRepositoryPort.findByEmailIgnoreCase(email.trim()))
                 .orElseThrow(() -> new UsernameNotFoundException("Usuário não encontrado com email: " + email));
     }
 }
