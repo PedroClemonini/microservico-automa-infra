@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   # ----------------------------------------------------
   # 1. Bancos de Dados
@@ -117,8 +115,10 @@ services:
   # ----------------------------------------------------
   # 3. API Gateway (NGINX - Proxy Reverso Simples)
   # ----------------------------------------------------
+  # Gateway: serve o front (build do web/) e encaminha /api e /ws para os serviços
   nginx-gateway:
-    image: nginx:latest
+    build:
+      context: ./web
     container_name: nginx_gateway
     # Expõe a porta 80 para acesso externo
     ports:
