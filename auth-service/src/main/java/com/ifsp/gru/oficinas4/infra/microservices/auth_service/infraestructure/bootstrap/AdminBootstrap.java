@@ -17,7 +17,7 @@ import java.util.Optional;
  * Garante a conta administradora na inicialização.
  * - Não existe: cria com ADMIN_PASSWORD (se não houver senha configurada, só avisa no log).
  * - Já existe: garante o papel ADMIN; a senha NÃO é alterada (troque pelo banco se precisar).
- * O cadastro público recusa esse e-mail, então a conta só nasce por aqui.
+ * Nenhuma outra conta pode usar esse e-mail (UserRules), então a conta só nasce por aqui.
  */
 @Slf4j
 @Component

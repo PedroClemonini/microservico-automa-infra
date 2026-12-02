@@ -50,10 +50,12 @@ public class SecurityConfig {
 
 
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/**").permitAll()  // Rotas públicas de autenticação
+                        .requestMatchers("/api/auth/**").permitAll()  // Login (não há cadastro público: contas são criadas pelo admin)
                         // Página de erro do Spring: sem isto um 403 vira 401 no redirecionamento interno
                         .requestMatchers("/error").permitAll()
-                        // Lista de usuários: só administradores (papel lido do banco pelo filtro JWT)
+                        // Própria conta (trocar a senha): qualquer usuário autenticado
+                        .requestMatchers("/api/users/me/**").authenticated()
+                        // Gestão de usuários (listar, criar, editar): só administradores (papel lido do banco pelo filtro JWT)
                         .requestMatchers("/api/users/**").hasRole("ADMIN")
                         .requestMatchers("/api/public/**").permitAll() // Outras rotas públicas (se houver)
                         .anyRequest().authenticated()                  // Todas as outras precisam autenticação

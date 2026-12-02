@@ -1,6 +1,5 @@
 package com.ifsp.gru.oficinas4.infra.microservices.auth_service.adapter.web.mapper;
 
-import com.ifsp.gru.oficinas4.infra.microservices.auth_service.adapter.web.dto.UserRegisterRequest;
 import com.ifsp.gru.oficinas4.infra.microservices.auth_service.adapter.web.dto.UserResponse;
 import com.ifsp.gru.oficinas4.infra.microservices.auth_service.core.domain.User;
 import org.springframework.stereotype.Component;
@@ -9,17 +8,6 @@ import org.springframework.stereotype.Component;
 public class UserWebMapper {
 
     // --- Conversão de Requisições para Domínio ---
-
-    public User toDomain(UserRegisterRequest request) {
-        if (request == null) return null;
-
-        User domain = new User();
-        domain.setName(request.getName());
-        domain.setEmail(request.getEmail());
-        domain.setPassword(request.getPassword()); // Senha em texto puro, será criptografada no Use Case
-
-        return domain;
-    }
 
     // Não é necessário um mapper para UserLoginRequest, pois o AuthenticateUseCase
     // recebe email e senha como Strings (já é o que o DTO fornece).

@@ -2,7 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { GuestOnly, RequireAdmin, RequireAuth } from './auth/RouteGuards';
 import { Layout } from './components/Layout';
 import { RealtimeProvider } from './realtime/RealtimeContext';
-import { LoginPage, RegisterPage } from './pages/AuthPages';
+import { LoginPage } from './pages/AuthPages';
 import { ApplicationsPage } from './pages/ApplicationsPage';
 import { ApplicationCreatePage } from './pages/ApplicationCreatePage';
 import { ApplicationDetailPage } from './pages/ApplicationDetailPage';
@@ -18,7 +18,6 @@ export function App() {
   return (
     <Routes>
       <Route path="/login" element={<GuestOnly><LoginPage /></GuestOnly>} />
-      <Route path="/register" element={<GuestOnly><RegisterPage /></GuestOnly>} />
       <Route
         element={
           <RequireAuth>

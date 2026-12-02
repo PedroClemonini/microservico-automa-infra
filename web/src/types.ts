@@ -107,6 +107,19 @@ export interface UserAccount {
   role: 'ADMIN' | 'USER';
 }
 
+/** Dados que o administrador edita numa conta */
+export interface UserInput {
+  name: string;
+  email: string;
+  role: 'ADMIN' | 'USER';
+}
+
+export interface UserUpdateResult {
+  /** Só quando o administrador editou a própria conta (o JWT leva e-mail e nome) */
+  token: string | null;
+  user: UserAccount;
+}
+
 export interface ResourceType {
   id: number;
   name: string;

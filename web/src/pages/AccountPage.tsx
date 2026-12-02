@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, InputArea } from '@cloudflare/kumo';
-import { FloppyDiskIcon } from '@phosphor-icons/react';
+import { Badge, Button, Input, InputArea } from '@cloudflare/kumo';
+import { FloppyDiskIcon, KeyIcon } from '@phosphor-icons/react';
 import { ApiError, errorMessage } from '../api/client';
 import { meApi } from '../api/endpoints';
 import { useSession } from '../auth/AuthContext';
@@ -66,7 +66,12 @@ export function AccountPage() {
               },
             ]}
           />
+          {!session.isAdmin && (
+            <p className="mt-3 text-sm text-kumo-subtle">Para mudar o nome ou o e-mail, fale com um administrador.</p>
+          )}
         </Card>
+
+        <PasswordCard />
 
         <Card title="Cota de recursos">
           {quota.isPending ? (
@@ -138,5 +143,56 @@ export function AccountPage() {
         </Card>
       </div>
     </>
+  );
+}
+
+const MIN_PASSWORD = 8;
+
+/** Troca da própria senha (confirma a atual). Nome e e-mail só o administrador altera. */
+function PasswordCard() {
+  const toast = useToast();
+  const [form, setForm] = useState({ current: '', next: '', confirm: '' });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const change = useMutation({
+    mutationFn: () => meApi.changePassword(form.current, form.next),
+    onSuccess: () => {
+      setForm({ current: '', next: '', confirm: '' });
+      setErrors({});
+      toast.success('Senha alterada.');
+    },
+    onError: (err) => {
+      const fields = err instanceof ApiError ? err.fieldErrors : {};
+      setErrors({ current: fields.currentPassword ?? '', next: fields.newPassword ?? '' });
+      toast.error(errorMessage(err));
+    },
+  });
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const found: Record<string, string> = {};
+    if (!form.current) found.current = 'Informe a senha atual.';
+    if (form.next.length < MIN_PASSWORD) found.next = `Mínimo de ${MIN_PASSWORD} caracteres.`;
+    if (form.next !== form.confirm) found.confirm = 'As senhas não conferem.';
+    setErrors(found);
+    if (!Object.keys(found).length) change.mutate();
+  }
+
+  const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value });
+  return (
+    <Card title="Senha">
+      <form className="flex flex-col gap-4" onSubmit={submit}>
+        <div className="grid items-start gap-4 sm:grid-cols-3 [&>*]:min-w-0">
+          <Input className="w-full" label="Senha atual" type="password" autoComplete="current-password" required value={form.current} error={errors.current || undefined} onChange={set('current')} />
+          <Input className="w-full" label="Nova senha" type="password" autoComplete="new-password" required value={form.next} error={errors.next || undefined} description={`Mínimo de ${MIN_PASSWORD} caracteres.`} onChange={set('next')} />
+          <Input className="w-full" label="Confirmar nova senha" type="password" autoComplete="new-password" required value={form.confirm} error={errors.confirm || undefined} onChange={set('confirm')} />
+        </div>
+        <div className="flex justify-end">
+          <Button type="submit" variant="primary" icon={<KeyIcon />} loading={change.isPending} disabled={!form.current || !form.next}>
+            Alterar senha
+          </Button>
+        </div>
+      </form>
+    </Card>
   );
 }
